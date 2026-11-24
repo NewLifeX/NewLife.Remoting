@@ -1,6 +1,6 @@
 # NewLife.Remoting AOT 兼容性现状与边界
 
-> 基线：NewLife.Core 12.0.2026.1115-beta2355 + NewLife.XCode 12.3.2026.1115-beta0353｜更新：2026-11-16｜评估方式：**NativeAOT 真实编译 + 运行实测**（win-x64，.NET 10，23/23 通过）｜冒烟工程：`AotSmoke/`、`AotSmoke.Web/`、`AotSmoke.XCode/`
+> 基线：NewLife.Core 12.0.2026.1121-beta0924 + NewLife.XCode 12.3.2026.1122-beta1034｜更新：2026-11-24｜评估方式：**NativeAOT 真实编译 + 运行实测**（win-x64，.NET 10，23/23 通过）｜冒烟工程：`AotSmoke/`、`AotSmoke.Web/`、`AotSmoke.XCode/`
 > 范围：核心库 `NewLife.Remoting` 全量；`NewLife.Remoting.Extensions` 的最小 API 宿主（§7）与 XCode 依赖边界（§8）。
 
 ---
@@ -50,7 +50,7 @@
 | IL2067 / IL2072 | 2 + 1 | 运行时类型成员要求未满足（JSON 转换目标类型、值类型默认值构造） | 参数注解 + 改写为无需反射的默认值语义 |
 | IL3050 | 1 | 流式值类型元素的运行期泛型实例化 | 源生成器静态泵 + 闭集扎根 + `DynamicCode` 守卫 |
 
-**当前均为 0 条**：库自身构建 0 条分析器告警（net8.0/net10.0 实测）；AOT 发布 ILC 告警 0 条（冒烟工程实测）。
+**当前均为 0 条**：库自身构建 0 条分析器告警（net8.0/net10.0 实测）；AOT 发布 ILC 告警 0 条（`AotSmoke`/`AotSmoke.Web` 实测；`AotSmoke.XCode` 仅剩 XCode 包自身 1 条 IL2072，见 §8.4）。
 说明：ILC 只认 `UnconditionalSuppressMessage`，不认 `#pragma warning disable`——库内声明一律用特性。
 
 ### 2.3 改造中发现并修复的库侧缺陷
@@ -294,7 +294,7 @@ JIT 与 NativeAOT（win-x64，`IsDynamicCodeSupported=False`）双姿态 **11/11
 # JIT 姿态基线（期望 6/6 通过）
 dotnet run -c Release --project AotSmoke.XCode\AotSmoke.XCode.csproj
 
-# NativeAOT 真编译与运行（期望 6/6 通过、0 条 ILC 告警）
+# NativeAOT 真编译与运行（期望 6/6 通过；XCode 12.3.2026.1122 起包内 PrestoSession 自带 1 条 IL2072，属第三方包告警，不影响本工程场景）
 dotnet publish AotSmoke.XCode\AotSmoke.XCode.csproj -c Release -r win-x64 -o out-xcode
 .\out-xcode\AotSmoke.XCode.exe
 ```
