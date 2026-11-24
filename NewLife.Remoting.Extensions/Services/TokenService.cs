@@ -106,6 +106,7 @@ public class TokenService(ITokenSetting tokenSetting, ITracer tracer, ICacheProv
     /// <remarks>
     /// 本方法只做通用解码与吊销校验，不区分访问/刷新令牌类型；
     /// 类型互斥由消费方负责：访问接口拒绝刷新令牌，刷新接口拒绝访问令牌。
+    /// 畸形令牌不向外抛异常，统一以鉴权失败返回。
     /// </remarks>
     /// <param name="token">令牌字符串</param>
     /// <returns>解码后的Jwt对象与异常。解码成功且未吊销时异常为空</returns>
@@ -117,9 +118,18 @@ public class TokenService(ITokenSetting tokenSetting, ITracer tracer, ICacheProv
         var jwt = GetJwt();
 
         Exception? ex = null;
-        if (!jwt.TryDecode(token, out var message))
-            ex = new ApiException(ApiCode.Unauthorized, L.T("Illegal access [{0}] {1}", jwt.Subject, message));
-        else if (IsRevoked(token) || IsSessionRevoked(jwt["sid"] + ""))
+        try
+        {
+            if (!jwt.TryDecode(token, out var message))
+                ex = new ApiException(ApiCode.Unauthorized, L.T("Illegal access [{0}] {1}", jwt.Subject, message));
+        }
+        catch (Exception)
+        {
+            // 畸形令牌是调用方可控输入，上游解析分支因运行时不同可能抛异常；一律收敛为鉴权失败，避免非法令牌变成服务端错误
+            ex = new ApiException(ApiCode.Unauthorized, L.T("Illegal access [{0}]!", jwt.Subject));
+        }
+
+        if (ex == null && (IsRevoked(token) || IsSessionRevoked(jwt["sid"] + "")))
             ex = new ApiException(ApiCode.Unauthorized, L.T("The token has been revoked!"));
 
         return (jwt, ex);
@@ -139,9 +149,18 @@ public class TokenService(ITokenSetting tokenSetting, ITracer tracer, ICacheProv
         var cache = Cache;
         if (cache == null) return 0;
 
-        // 解码获取过期时间，已过期的令牌无需吊销
+        // 解码获取过期时间，已过期的令牌无需吊销；畸形令牌的解析异常按无效令牌处理
         var jwt = GetJwt();
-        if (!jwt.TryDecode(token, out _)) return 0;
+        Boolean decoded;
+        try
+        {
+            decoded = jwt.TryDecode(token, out _);
+        }
+        catch (Exception)
+        {
+            decoded = false;
+        }
+        if (!decoded) return 0;
         if (jwt.Expire.Year <= 2000 || jwt.Expire <= DateTime.Now) return 0;
 
         // 缓存存活 = 令牌剩余有效秒数 + 缓冲，确保覆盖到令牌过期之后

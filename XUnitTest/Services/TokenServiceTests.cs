@@ -101,14 +101,17 @@ public class TokenServiceTests
     }
 
     [Fact]
-    [DisplayName("解码令牌_无效令牌抛异常")]
+    [DisplayName("解码令牌_无效令牌返回鉴权错误")]
     public void DecodeToken_InvalidToken()
     {
         var setting = CreateSetting();
         var service = new TokenService(setting, null!);
 
-        // 无效令牌在解析JWT时抛出异常
-        Assert.ThrowsAny<Exception>(() => service.DecodeToken("invalid.jwt.token"));
+        // 畸形令牌属于调用方可控输入，必须返回鉴权失败而不是抛异常（避免非法令牌穿透成服务端错误）
+        var (_, ex) = service.DecodeToken("invalid.jwt.token");
+
+        var apiEx = Assert.IsType<ApiException>(ex);
+        Assert.Equal(ApiCode.Unauthorized, apiEx.Code);
     }
 
     [Fact]
@@ -304,6 +307,8 @@ public class TokenServiceTests
 
         Assert.Equal(0, service.RevokeToken(""));
         Assert.Equal(0, service.RevokeToken("not-a-token"));
+        // 三段式畸形令牌会走到上游解析，各运行时行为不一，统一按无效令牌处理
+        Assert.Equal(0, service.RevokeToken("invalid.jwt.token"));
     }
 
     [Fact]
