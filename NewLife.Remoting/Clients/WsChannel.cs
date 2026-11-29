@@ -19,7 +19,14 @@ class WsChannel(ClientBase client) : DisposeBase
     private readonly ClientBase _client = client;
 
     /// <summary>是否已连接</summary>
-    public virtual Boolean Active => _websocket != null && !_websocket.Disposed;
+    /// <remarks>
+    /// 以会话的 <see cref="SessionBase.Active"/> 为准。会话对象一次性，对端关闭后处于“已关闭但未销毁”状态，
+    /// 此时发送会触发自动重连并抛 InvalidOperationException，必须判定为断开后新建会话。
+    /// </remarks>
+    public virtual Boolean Active => IsOpen;
+
+    /// <summary>当前WebSocket会话是否可用。已关闭的会话不可再用，必须新建</summary>
+    private Boolean IsOpen => _websocket != null && _websocket.Active;
 
     /// <summary>最后一次收到Pong的时间戳（TickCount64）。仅由 OnPing 在收到 Pong 时更新</summary>
     protected Int64 _lastPongTime;
@@ -58,12 +65,12 @@ class WsChannel(ClientBase client) : DisposeBase
 
         if (token.IsNullOrEmpty()) return;
 
-        if (_websocket != null && !_websocket.Disposed)
+        if (IsOpen)
         {
             try
             {
                 // 在websocket链路上定时发送心跳，避免长连接被断开
-                await _websocket.SendTextAsync("Ping").ConfigureAwait(false);
+                await _websocket!.SendTextAsync("Ping").ConfigureAwait(false);
 
                 // 记录发送时间，用于超时兜底。_lastPongTime 只在收到 Pong 时更新，此处不碰它
                 _lastPingTime = Runtime.TickCount64;
@@ -84,7 +91,7 @@ class WsChannel(ClientBase client) : DisposeBase
         // 检查心跳响应——如果连续3个周期未收到Pong，判定为死连接，强制重连
         // 确保断连判断周期至少180秒，避免服务端 KeepAlive(60s) 与客户端心跳周期叠加导致频繁误判
         var pingPeriod = Math.Max(_client.PingPeriod, 60_000);
-        if (_websocket != null && !_websocket.Disposed &&
+        if (IsOpen &&
             _lastPongTime > 0 &&
             Runtime.TickCount64 - _lastPongTime > pingPeriod * 3)
         {
@@ -94,7 +101,7 @@ class WsChannel(ClientBase client) : DisposeBase
             _websocket = null;
         }
 
-        if (_websocket == null || _websocket.Disposed)
+        if (!IsOpen)
         {
             // 确保创建新连接前彻底清理旧资源
             DisposeOldSocket();
@@ -108,7 +115,12 @@ class WsChannel(ClientBase client) : DisposeBase
             ws.SetRequestHeader("Authorization", "Bearer " + token);
 
             span?.AppendTag($"WebSocket.Connect {uri}");
-            ws.Open();
+            if (!ws.Open())
+            {
+                // 打开失败：释放失败会话，等待下一次心跳重试。会话对象一次性，不能留着复用
+                ws.TryDispose();
+                return;
+            }
 
             _websocket = ws;
 
@@ -155,13 +167,14 @@ class WsChannel(ClientBase client) : DisposeBase
         Int32? closeStatus = null;
         String? closeReason = null;
 
-        while (!source.IsCancellationRequested && !socket.Disposed)
+        while (!source.IsCancellationRequested && socket.Active)
         {
             // try-catch 放在循环内，避免单次异常退出循环
             try
             {
                 using var rs = await socket.ReceiveMessageAsync(source.Token).ConfigureAwait(false);
-                if (rs == null) continue;
+                // 连接已关闭或已取消：必须退出循环。关闭后 ReceiveMessageAsync 立即返回 null，继续循环会空转烧CPU
+                if (rs == null) break;
 
                 if (rs.Type == WebSocketMessageType.Ping)
                 {
@@ -184,8 +197,8 @@ class WsChannel(ClientBase client) : DisposeBase
                             var msg = rs.Payload.ToStr();
                             if (msg == "Ping")
                             {
-                                // 自动回复 Pong，维持 WebSocket 心跳
-                                await SendTextAsync((ArrayPacket)"Pong".GetBytes(), source.Token).ConfigureAwait(false);
+                                // 自动回复 Pong，维持 WebSocket 心跳。必须用捕获的会话发送，避免 _websocket 已被替换后串到新连接
+                                await socket.SendTextAsync((ArrayPacket)"Pong".GetBytes(), source.Token).ConfigureAwait(false);
 
                                 await OnPing(rs.Payload, source.Token).ConfigureAwait(false);
                                 continue;
@@ -265,7 +278,10 @@ class WsChannel(ClientBase client) : DisposeBase
     /// <returns></returns>
     public virtual Task SendTextAsync(IPacket data, CancellationToken cancellationToken = default)
     {
-        return _websocket!.SendTextAsync(data, cancellationToken);
+        var ws = _websocket;
+        if (ws == null || !ws.Active) throw new InvalidOperationException(L.T("The WebSocket channel is unavailable; cannot send upstream messages"));
+
+        return ws.SendTextAsync(data, cancellationToken);
     }
 
     /// <summary>停止WebSocket连接</summary>
@@ -275,7 +291,7 @@ class WsChannel(ClientBase client) : DisposeBase
         _source?.Cancel();
         try
         {
-            if (_websocket != null && !_websocket.Disposed)
+            if (_websocket != null && _websocket.Active)
                 _ = _websocket.CloseAsync(1000, "finish");
         }
         catch { }
