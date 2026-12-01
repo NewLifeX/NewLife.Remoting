@@ -7,7 +7,7 @@
     <Description>Unified RPC, HTTP, WebSocket and SRMP communication for client-server and IoT applications.</Description>
     <Company>新生命开发团队</Company>
     <Copyright>©2002-2026 新生命开发团队</Copyright>
-    <VersionPrefix>4.0</VersionPrefix>
+    <VersionPrefix>4.1</VersionPrefix>
     <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
     <Version>$(VersionPrefix).$(VersionSuffix)</Version>
     <FileVersion>$(Version)</FileVersion>
@@ -35,7 +35,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>新生命团队;X组件;NewLife;RPC;HTTP;WebSocket;SRMP;IoT;NativeAOT;AOT;$(AssemblyName)</PackageTags>
     <PackageDescription>Unified RPC, HTTP, WebSocket and SRMP communication for client-server and IoT applications. 提供 RPC、HTTP、WebSocket 与 SRMP 统一通信能力。</PackageDescription>
-    <PackageReleaseNotes>v4 大版本：对齐 NewLife.Core v12 网络层，主端口仅跑 SRMP、HTTP 需显式 HttpPort，移除 ws:// 承载 SRMP 与自研 HTTP/WS 帧栈；支持 NativeAOT 并内置源生成器，动作静态表消除路由反射；新增令牌吊销与访问/刷新令牌分离，GetUserHost 支持可信代理防伪造；Extensions 新增最小 API 端点宿主；运行时词表扩展至 31 种语言；升级 NewLife.Core 12.0.2026.1024</PackageReleaseNotes>
+    <PackageReleaseNotes>新增 net11.0 目标框架，共提供 8 个 TFM 资产；通信稳定性加固：WebSocket 分片聚合与发送串行化、对端关闭不再空转、SSE 独立取消源、流式调用按请求序号隔离、畸形帧安全丢弃；客户端支持平台下发默认语言，登录失败可按错误信封 serverTime 自动校准时间差；新增 AotRoots 保留内置模型元数据，修复 NativeAOT 下登录成功但名称为空的裁剪问题；升级下载改用 Core HttpDownloadOptions 统一分段超时与重试，按版本与文件哈希去重并上报结果，旧入口以 Obsolete 兼容壳保留；HTTP 参数解析不再改写 JSON 字符串，请求上下文改按异步流程存放</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -86,7 +86,7 @@
     <AdditionalFiles Include="$(MSBuildProjectDirectory)/Locales/*.yml" />
   </ItemGroup>
   <ItemGroup Condition="'$(UseLocalNewLifeSource)' != 'true'">
-    <PackageReference Include="NewLife.Core" Version="12.0.2026.1121-beta0924" />
+    <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)'=='net45' or '$(TargetFramework)'=='net461'">

@@ -9,7 +9,7 @@
     <Description>Device access controllers, token services and session management extensions for NewLife.Remoting.</Description>
     <Company>新生命开发团队</Company>
     <Copyright>©2002-2026 NewLife</Copyright>
-    <VersionPrefix>4.0</VersionPrefix>
+    <VersionPrefix>4.1</VersionPrefix>
     <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
     <Version>$(VersionPrefix).$(VersionSuffix)</Version>
     <FileVersion>$(Version)</FileVersion>
@@ -41,7 +41,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>新生命团队;X组件;NewLife;RPC;HTTP;IoT;NativeAOT;AOT;$(AssemblyName)</PackageTags>
     <PackageDescription>Device access controllers, token services and session management extensions for NewLife.Remoting. 提供设备接入控制器、令牌服务与会话管理扩展。</PackageDescription>
-    <PackageReleaseNotes>v4 大版本：对齐 NewLife.Core v12 网络层，主端口仅跑 SRMP、HTTP 需显式 HttpPort，移除 ws:// 承载 SRMP 与自研 HTTP/WS 帧栈；支持 NativeAOT 并内置源生成器；新增令牌吊销与访问/刷新令牌分离，GetUserHost 支持可信代理防伪造；新增最小 API 端点宿主，与 MVC 控制器镜像实现同一协议；运行时词表扩展至 31 种语言；升级 NewLife.Core 12.0.2026.1024</PackageReleaseNotes>
+    <PackageReleaseNotes>新增 net11.0 目标框架；安全加固：设备身份首次绑定 Uuid 并默认拒绝不一致、鉴权失败默认拒绝密钥重置、命令下发服务层校验令牌、令牌只认 Authorization 头且注销成对吊销刷新令牌、默认不信任转发头、诊断端点默认最小化、异常回包脱敏并附 traceId、在途请求上限与请求体读取超时；设备历史动作统一为 DeviceActions 英文规范键，备注时间格式固定；登录与心跳响应下发平台默认语言；补齐多语言词条并同步 31 种语言</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -72,8 +72,8 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="NewLife.Core" Version="12.0.2026.1121-beta0924" />
-    <PackageReference Include="NewLife.XCode" Version="12.3.2026.1122-beta1034" />
+    <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
+    <PackageReference Include="NewLife.XCode" Version="12.4.2026.1201" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NewLife.Remoting\NewLife.Remoting.csproj" />

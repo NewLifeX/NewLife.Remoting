@@ -21,8 +21,8 @@
 
   <ItemGroup>
     <PackageReference Include="NewLife.Redis" Version="7.0.2026.1122-beta1520" />
-    <PackageReference Include="NewLife.Stardust" Version="3.10.2026.1123-beta1051" />
-    <PackageReference Include="NewLife.XCode" Version="12.3.2026.1122-beta1034" />
+    <PackageReference Include="NewLife.Stardust" Version="3.10.2026.1126-beta0758" />
+    <PackageReference Include="NewLife.XCode" Version="12.4.2026.1201" />
   </ItemGroup>
 
   <ItemGroup>
