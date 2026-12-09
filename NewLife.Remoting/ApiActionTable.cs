@@ -95,6 +95,9 @@ public static class ApiActionTable
 
         return _streamPumps.TryGetValue(elementType, out pump);
     }
+
+    /// <summary>已注册的流式泵数量</summary>
+    public static Int32 StreamPumpCount => _streamPumps.Count;
     #endregion
 
     #region 元数据保留

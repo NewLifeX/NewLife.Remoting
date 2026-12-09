@@ -173,6 +173,28 @@ public class ApiServer : ApiHost, IServer, IServiceProvider
             }
         }
     }
+    /// <summary>输出 AOT 诊断信息。启动阶段执行一次，不影响运行时性能</summary>
+    /// <remarks>
+    /// 统计动作调用委托与流式泵的命中情况。若运行时不支持动态代码生成（如 NativeAOT）而命中率偏低，
+    /// 说明部分动作只能走反射回退，AOT 下可能报错或行为受限，应改用泛型入口 Register&lt;TService&gt;() 让源生成器覆盖。
+    /// </remarks>
+    protected virtual void ShowAotDiagnostic()
+    {
+        var services = Manager.Services;
+        var invokers = 0;
+        foreach (var item in services.Values)
+        {
+            if (item.FastInvoker != null) invokers++;
+        }
+
+        Log.Info("AOT diagnostic: dynamic code supported={0}", DynamicCode.IsSupported);
+        Log.Info("AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)", invokers, services.Count);
+        Log.Info("AOT diagnostic: stream pumps registered={0}", ApiActionTable.StreamPumpCount);
+
+        if (!DynamicCode.IsSupported && services.Count > 0 && invokers < services.Count)
+            Log.Warn("AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()", services.Count - invokers);
+    }
+
     #endregion
 
     #region 启动停止
@@ -299,6 +321,8 @@ public class ApiServer : ApiHost, IServer, IServiceProvider
         EnsureHttpServer();
 
         ShowService();
+
+        if (AotDiagnostic) ShowAotDiagnostic();
 
         var ms = StatPeriod * 1000;
         if (ms > 0)

@@ -33,6 +33,13 @@ public abstract class ApiHost : DisposeBase, IApiHost, IExtend, ILogFeature, ITr
 
     /// <summary>启动时间</summary>
     public DateTime StartTime { get; set; } = DateTime.Now;
+
+    /// <summary>AOT 诊断。开启后在启动阶段输出动态代码可用性、动作调用委托与流式泵命中率；默认false</summary>
+    /// <remarks>
+    /// 面向 NativeAOT 适配排障：若命中率偏低而运行时又不支持动态代码生成，
+    /// 说明部分动作只能走反射回退，在 AOT 下可能报错或行为受限。仅启动诊断触发，不影响运行时性能。
+    /// </remarks>
+    public Boolean AotDiagnostic { get; set; }
     #endregion
 
     #region 方法
