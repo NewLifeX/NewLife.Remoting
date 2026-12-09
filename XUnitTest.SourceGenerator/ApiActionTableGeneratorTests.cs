@@ -222,6 +222,86 @@ public static class Entry
     }
 }
 """;
+
+    private const String RuntimeTypeRegisterSource = """
+using System;
+using NewLife.Remoting;
+
+/// <summary>注册入口</summary>
+public static class Entry
+{
+    /// <summary>运行期类型注册</summary>
+    public static void Setup(ApiServer server, Type type) => server.Register(type, "Sum");
+}
+""";
+
+    private const String NonLiteralMethodSource = """
+using NewLife.Remoting;
+
+/// <summary>控制器</summary>
+public class VarMethodController
+{
+    /// <summary>方法</summary>
+    public Int32 Sum(Int32 a) => a;
+}
+
+/// <summary>注册入口</summary>
+public static class Entry
+{
+    /// <summary>方法名来自变量，非编译期常量</summary>
+    public static void Setup(ApiServer server, String name) => server.Register(new VarMethodController(), name);
+}
+""";
+
+    private const String ObjectResultSource = """
+using System.Threading.Tasks;
+using NewLife.Remoting;
+
+/// <summary>调用入口</summary>
+public static class Entry
+{
+    /// <summary>声明 Object 返回值</summary>
+    public static Task<Object?> Call(ApiClient client) => client.InvokeAsync<Object>("Device/CommandReply");
+
+    /// <summary>字典参数，不应告警</summary>
+    public static Task<Object?> CallWithDictionary(ApiClient client) => client.InvokeAsync<Object>("Device/CommandReply", new System.Collections.Generic.Dictionary<String, Object?> { ["code"] = 1 });
+}
+""";
+
+    private const String CustomValueStreamSource = """
+using System.Collections.Generic;
+using NewLife.Remoting;
+
+/// <summary>自定义值类型</summary>
+public struct MyPoint
+{
+    /// <summary>X</summary>
+    public Int32 X;
+}
+
+/// <summary>流式控制器</summary>
+public class StreamController
+{
+    /// <summary>自定义值类型流</summary>
+    public IAsyncEnumerable<MyPoint> Points(Int32 count)
+    {
+        for (var i = 0; i < count; i++) yield return new MyPoint { X = i };
+    }
+
+    /// <summary>内置值类型流，不应告警</summary>
+    public IAsyncEnumerable<Int32> Numbers(Int32 count)
+    {
+        for (var i = 0; i < count; i++) yield return i;
+    }
+}
+
+/// <summary>注册入口</summary>
+public static class Entry
+{
+    /// <summary>注册单方法</summary>
+    public static void Setup(ApiServer server) => server.Register(new StreamController(), "Points");
+}
+""";
     #endregion
 
     #region 测试
@@ -351,6 +431,55 @@ public static class Entry
         var sources = GeneratorTestHost.GetGeneratedSources(result);
 
         Assert.Empty(sources);
+    }
+
+    /// <summary>运行期 Type 注册给出 NLREM0003 告警</summary>
+    [Fact]
+    [DisplayName("运行期类型注册报告 AOT 诊断")]
+    public void DiagnoseRuntimeTypeRegister()
+    {
+        var (_, result) = GeneratorTestHost.RunWithSymbols(new ApiActionTableGenerator(), RuntimeTypeRegisterSource, _symbols, _refs);
+        var diags = result.Diagnostics.Where(e => e.Id == "NLREM0003").ToArray();
+
+        Assert.Single(diags);
+        Assert.Equal(DiagnosticSeverity.Warning, diags[0].Severity);
+    }
+
+    /// <summary>声明 Object 返回值的调用给出 NLREM0001，字典参数不告警</summary>
+    [Fact]
+    [DisplayName("Object 返回类型报告 AOT 诊断")]
+    public void DiagnoseObjectResult()
+    {
+        var (_, result) = GeneratorTestHost.RunWithSymbols(new ApiActionTableGenerator(), ObjectResultSource, _symbols, _refs);
+        var diags = result.Diagnostics.Where(e => e.Id == "NLREM0001").ToArray();
+
+        // 只有无载荷的 InvokeAsync<Object> 告警，字典参数那条不告警
+        Assert.Single(diags);
+        Assert.Contains("InvokeAsync", diags[0].GetMessage());
+    }
+
+    /// <summary>自定义值类型流式返回值给出 NLREM0004，内置值类型不告警</summary>
+    [Fact]
+    [DisplayName("自定义值类型流报告 AOT 诊断")]
+    public void DiagnoseCustomValueStream()
+    {
+        var (_, result) = GeneratorTestHost.RunWithSymbols(new ApiActionTableGenerator(), CustomValueStreamSource, _symbols, _refs);
+        var diags = result.Diagnostics.Where(e => e.Id == "NLREM0004").ToArray();
+
+        Assert.Single(diags);
+        Assert.Contains("MyPoint", diags[0].GetMessage());
+    }
+
+    /// <summary>方法名非字面量的单方法注册给出 NLREM0002 告警</summary>
+    [Fact]
+    [DisplayName("方法名非常量报告 AOT 诊断")]
+    public void DiagnoseNonLiteralMethod()
+    {
+        var (_, result) = GeneratorTestHost.RunWithSymbols(new ApiActionTableGenerator(), NonLiteralMethodSource, _symbols, _refs);
+        var diags = result.Diagnostics.Where(e => e.Id == "NLREM0002").ToArray();
+
+        Assert.Single(diags);
+        Assert.Equal(DiagnosticSeverity.Warning, diags[0].Severity);
     }
     #endregion
 }

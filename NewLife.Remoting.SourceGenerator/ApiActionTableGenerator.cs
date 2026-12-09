@@ -12,7 +12,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace NewLife.SourceGenerator;
 
 /// <summary>Api 动作静态表生成器。扫描 <c>ApiServer.Register&lt;T&gt;()</c> 等控制器注册调用点，
-/// 为 T 的动作方法生成「强类型调用委托」与「流式泵」注册</summary>
+/// 为 T 的动作方法生成「强类型调用委托」与「流式泵」注册；同时报告 NativeAOT 下会静默降级的调用写法（NLREM0001~0004）</summary>
 /// <remarks>
 /// <para>生成物以 <c>[ModuleInitializer]</c> 注册进 <c>NewLife.Remoting.ApiActionTable</c>，
 /// 运行期命中时零反射调用、零表达式编译；未命中（非泛型注册入口、重载、ref/out/params、
@@ -46,6 +46,20 @@ public sealed class ApiActionTableGenerator : IIncrementalGenerator
         var combined = context.CompilationProvider.Combine(candidates.Collect());
 
         context.RegisterSourceOutput(combined, static (spc, pair) => Emit(spc, pair.Left, pair.Right));
+
+        // AOT 诊断通道：与生成通道分离，仅定位「JIT 可用、AOT 静默降级」的调用写法
+        var diagnostics = context.SyntaxProvider
+            .CreateSyntaxProvider(IsCandidate, Diagnose)
+            .Where(static x => !x.IsDefaultOrEmpty)
+            .SelectMany(static (x, _) => x);
+
+        var objectResults = context.SyntaxProvider
+            .CreateSyntaxProvider(IsDiagnosticCandidate, DiagnoseObjectResult)
+            .Where(static x => !x.IsDefaultOrEmpty)
+            .SelectMany(static (x, _) => x);
+
+        context.RegisterSourceOutput(diagnostics.Collect(), static (spc, items) => ReportDiagnostics(spc, items));
+        context.RegisterSourceOutput(objectResults.Collect(), static (spc, items) => ReportDiagnostics(spc, items));
     }
     #endregion
 
@@ -66,6 +80,19 @@ public sealed class ApiActionTableGenerator : IIncrementalGenerator
         if (name is GenericNameSyntax g && g.TypeArgumentList.Arguments.Count == 1) return true;
 
         return inv.ArgumentList.Arguments.Count == 2;
+    }
+
+    // 语法谓词（诊断通道）：放行「泛型返回类型为 Object」的调用，如 InvokeAsync<Object>(...)
+    private static Boolean IsDiagnosticCandidate(SyntaxNode node, CancellationToken token)
+    {
+        if (node is not InvocationExpressionSyntax inv) return false;
+        if (inv.Expression is not MemberAccessExpressionSyntax { Name: GenericNameSyntax g }) return false;
+
+        var arg = g.TypeArgumentList.Arguments.FirstOrDefault();
+        if (arg == null) return false;
+
+        var text = arg.ToString();
+        return text is "Object" or "object" or "Object?" or "object?";
     }
 
     // 语义提取：确认是 NewLife.Remoting 的控制器注册入口，取控制器/方法并生成注册行
@@ -370,6 +397,177 @@ public sealed class ApiActionTableGenerator : IIncrementalGenerator
             return symbol.GetAttributes().Any(e => e.AttributeClass?.ToDisplayString() == ApiAttributeName);
 
         return false;
+    }
+    #endregion
+
+    #region 诊断
+    // 诊断通道的语义提取：只判定「运行期才确定注册目标/方法名」的调用点，不产出代码
+    private static ImmutableArray<Diagnostic> Diagnose(GeneratorSyntaxContext context, CancellationToken token)
+    {
+        var inv = (InvocationExpressionSyntax)context.Node;
+        var model = context.SemanticModel;
+        if (model.GetSymbolInfo(inv, token).Symbol is not IMethodSymbol method) return ImmutableArray<Diagnostic>.Empty;
+        if (method.Name != RegisterMethodName) return ImmutableArray<Diagnostic>.Empty;
+        if (!IsRegisterEntry(method.ContainingType)) return ImmutableArray<Diagnostic>.Empty;
+
+        // 泛型入口 Register<TService>()：类型由类型实参给出，保留要求可静态传导，无需诊断
+        if (method.TypeArguments.Length == 1) return ImmutableArray<Diagnostic>.Empty;
+
+        if (method.Parameters.Length != 2 || inv.ArgumentList.Arguments.Count != 2) return ImmutableArray<Diagnostic>.Empty;
+
+        var controllerArg = inv.ArgumentList.Arguments[0].Expression;
+        var controllerType = model.GetTypeInfo(controllerArg).Type;
+        var isRuntimeType = controllerArg is not TypeOfExpressionSyntax
+            && controllerType is INamedTypeSymbol { Name: "Type" } sys
+            && sys.ContainingNamespace?.ToDisplayString() == "System";
+
+        if (isRuntimeType)
+            return ImmutableArray.Create(Diagnostic.Create(AotDiagnosticDescriptors.RuntimeTypeRegister, controllerArg.GetLocation()));
+
+        // 方法名不是编译期常量：生成器无法静态引用目标方法，AOT 下可能被裁剪
+        var nameValue = model.GetConstantValue(inv.ArgumentList.Arguments[1].Expression);
+        if (!nameValue.HasValue || nameValue.Value is not String || ((String)nameValue.Value).Length == 0)
+            return ImmutableArray.Create(Diagnostic.Create(AotDiagnosticDescriptors.NonLiteralMethod, inv.ArgumentList.Arguments[1].GetLocation()));
+
+        // 控制器类型静态可知时，顺带检查流式返回值里的自定义值类型元素
+        if (controllerType is INamedTypeSymbol controller)
+            return DiagnoseStreamElements(inv, controller, (String)nameValue.Value);
+
+        return ImmutableArray<Diagnostic>.Empty;
+    }
+
+    private static ImmutableArray<Diagnostic> DiagnoseStreamElements(InvocationExpressionSyntax inv, INamedTypeSymbol controller, String methodName)
+    {
+        var found = FindMethod(controller, methodName);
+        if (found == null) return ImmutableArray<Diagnostic>.Empty;
+
+        var element = GetStreamElementType(found.ReturnType);
+        if (element == null) return ImmutableArray<Diagnostic>.Empty;
+        if (!element.IsValueType || element.TypeKind == TypeKind.TypeParameter) return ImmutableArray<Diagnostic>.Empty;
+        if (element.SpecialType != SpecialType.None) return ImmutableArray<Diagnostic>.Empty;
+
+        var full = element.ToDisplayString();
+        if (AotDiagnosticDescriptors.CommonStreamElements.Contains(full)) return ImmutableArray<Diagnostic>.Empty;
+
+        return ImmutableArray.Create(Diagnostic.Create(
+            AotDiagnosticDescriptors.CustomValueStream,
+            inv.GetLocation(),
+            $"{controller.Name}.{found.Name}",
+            element.Name));
+    }
+
+    // 按名称查找方法（派生类优先，重写只取最派生的一个）；重载或缺失时返回 null
+    private static IMethodSymbol? FindMethod(INamedTypeSymbol controller, String methodName)
+    {
+        IMethodSymbol? found = null;
+        for (var current = controller; current != null && current.SpecialType != SpecialType.System_Object; current = current.BaseType)
+        {
+            foreach (var member in current.GetMembers(methodName))
+            {
+                if (member is not IMethodSymbol m) continue;
+                if (m.MethodKind != MethodKind.Ordinary || m.IsImplicitlyDeclared || m.IsGenericMethod) continue;
+
+                if (found != null)
+                {
+                    if (IsOverriddenBy([found], m)) continue;
+
+                    return null;
+                }
+
+                found = m;
+            }
+        }
+
+        return found;
+    }
+
+    // 泛型返回类型声明为 Object 的调用点诊断。实参为字典/IPacket/已标记 DTO 时不报告
+    private static ImmutableArray<Diagnostic> DiagnoseObjectResult(GeneratorSyntaxContext context, CancellationToken token)
+    {
+        var inv = (InvocationExpressionSyntax)context.Node;
+        var model = context.SemanticModel;
+        if (model.GetSymbolInfo(inv, token).Symbol is not IMethodSymbol method) return ImmutableArray<Diagnostic>.Empty;
+        if (method.TypeArguments.Length != 1) return ImmutableArray<Diagnostic>.Empty;
+        if (method.TypeArguments[0].SpecialType != SpecialType.System_Object) return ImmutableArray<Diagnostic>.Empty;
+
+        // 只看注册/调用相关的公共入口，避免在无关 API 上误报
+        if (!IsInvocationEntry(method)) return ImmutableArray<Diagnostic>.Empty;
+
+        // 无实参或实参可静态判定为字典/IPacket/数组时不受影响
+        if (inv.ArgumentList.Arguments.Count > 0)
+        {
+            var argExpr = inv.ArgumentList.Arguments[0].Expression;
+            var argType = model.GetTypeInfo(argExpr).Type;
+            if (argType != null && IsAotSafeArgument(argType)) return ImmutableArray<Diagnostic>.Empty;
+
+            // 第二个参数（args）存在时才是真正的载荷
+            if (inv.ArgumentList.Arguments.Count > 1)
+            {
+                var payloadType = model.GetTypeInfo(inv.ArgumentList.Arguments[1].Expression).Type;
+                if (payloadType != null && IsAotSafeArgument(payloadType)) return ImmutableArray<Diagnostic>.Empty;
+            }
+        }
+
+        return ImmutableArray.Create(Diagnostic.Create(AotDiagnosticDescriptors.ObjectResult, inv.GetLocation(), method.Name));
+    }
+
+    // 调用入口：ApiClient/ClientBase 的 InvokeAsync/Invoke、IApiManager 注册等公共 API
+    private static Boolean IsInvocationEntry(IMethodSymbol method)
+    {
+        if (method.Name is not ("InvokeAsync" or "Invoke" or "Command" or "InvokeOneWay")) return false;
+
+        var ns = method.ContainingType?.ContainingNamespace?.ToDisplayString();
+        return ns == HostNamespace;
+    }
+
+    // 实参可安全承载的形态：字典、健值集合、IPacket/IAccessor、数组、已带 [JsonSerializable] 的 DTO
+    private static Boolean IsAotSafeArgument(ITypeSymbol type)
+    {
+        if (type is IArrayTypeSymbol) return true;
+        if (type.TypeKind == TypeKind.Dynamic) return true;
+
+        if (type is INamedTypeSymbol named)
+        {
+            // 字典/集合：反射无关的序列化路径
+            foreach (var i in named.AllInterfaces)
+            {
+                if (i.Name is "IDictionary" or "IReadOnlyDictionary" && i.ContainingNamespace?.ToDisplayString() == "System.Collections.Generic")
+                    return true;
+            }
+            if (named.Name is "Dictionary" or "IDictionary" or "SortedDictionary" or "KeyValuePair")
+                return true;
+
+            // 已标记 [JsonSerializable] 的 DTO 由 Core 源生成器落成员访问器表
+            if (HasJsonSerializable(named)) return true;
+
+            // IPacket/IAccessor 直通（二进制路径）
+            if (named.Name is "IPacket" or "IAccessor") return true;
+        }
+
+        return false;
+    }
+
+    private const String JsonSerializableName = "System.Text.Json.Serialization.JsonSerializableAttribute";
+
+    private static Boolean HasJsonSerializable(ITypeSymbol type)
+    {
+        for (var t = type; t != null; t = t.BaseType)
+        {
+            if (t.GetAttributes().Any(e => e.AttributeClass?.ToDisplayString() == JsonSerializableName)) return true;
+        }
+
+        return false;
+    }
+
+    // 汇总诊断通道结果
+    private static void ReportDiagnostics(SourceProductionContext context, ImmutableArray<Diagnostic> items)
+    {
+        if (items.IsDefaultOrEmpty) return;
+
+        foreach (var item in items)
+        {
+            if (item != null) context.ReportDiagnostic(item);
+        }
     }
     #endregion
 
