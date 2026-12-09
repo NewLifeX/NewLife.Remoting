@@ -61,6 +61,9 @@ internal static class Program
         await Run("21 简单类型参数与返回值直传", SimpleTypeRoundTrip);
         await Run("22 升级信息与更新包处理链路", UpgradeFlow);
         await Run("23 多语言词表与本地化回退", LocalizationTables);
+        await Run("24 反射回退的 AOT 守卫与明确异常", ReflectionFallbackGuard);
+        await Run("25 运行期类型注册的宽面入口语义", WideEntryRegister);
+        await Run("26 AOT 诊断开关输出", AotDiagnosticReport);
 
         Console.WriteLine(_failed == 0
             ? $"=== 全部通过 {_total}/{_total} ==="
@@ -541,6 +544,94 @@ internal static class Program
 
         return Task.CompletedTask;
     }
+    /// <summary>反射回退的 AOT 守卫：生成器未覆盖的动作在 AOT 下必须明确报错而不是静默失败</summary>
+    /// <remarks>
+    /// 前 23 个场景走的都是「源生成器命中」的幸运路径。本场景反向验证守卫本身：
+    /// 控制器仅在 runtypes 收集中（运行期实例、宽面入口注册），生成器不会为其生成流式泵；
+    /// 动作返回 <c>IAsyncEnumerable&lt;Int64&gt;</c>，AOT 下只能回退到运行期泛型实例化，
+    /// <c>DynamicCode.ThrowIfNotSupported</c> 必须抛出含元素类型的 <see cref="NotSupportedException"/>。
+    /// JIT 下回退路径可用，能逐条取到数据。
+    /// </remarks>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "刻意走宽面入口以验证回退守卫，本场景只验证 JIT/AOT 分支行为")]
+    private static async Task ReflectionFallbackGuard()
+    {
+        using var server = new ApiServer(PickPort()) { ShowError = true, ReuseAddress = true };
+        // 以运行期实例注册（宽面入口），并显式保留控制器成员；生成器不为此调用点生成流式泵，AOT 下只能走回退分支。
+        // 方法名传 null（注册全部动作）是刻意的宽面用法，正是本场景要验证的回退形态，故抑制 NLREM0002 提示
+#pragma warning disable NLREM0002
+        PreserveFallbackController();
+        server.Register(new FallbackStreamController(), null);
+#pragma warning restore NLREM0002
+        server.Start();
+
+        using var client = new ApiClient($"tcp://127.0.0.1:{server.Port}");
+
+        if (RuntimeFeature.IsDynamicCodeSupported)
+        {
+            // JIT：回退路径可用，能逐条取到数据
+            var sum = 0;
+            await foreach (var v in client.InvokeStreamAsync<Tick>("FallbackStream/Ticks", Args(("count", 3)))) sum += v.Value;
+            if (sum != 3) throw new Exception($"JIT 回退流结果错误 {sum}");
+            return;
+        }
+
+        // AOT：生成器未覆盖该动作，必须明确报错，而不是静默返回空流或崩溃。
+        // 服务端把异常做成错误流帧，客户端收到 ApiException(500)。
+        try
+        {
+            await foreach (var _ in client.InvokeStreamAsync<Tick>("FallbackStream/Ticks", Args(("count", 3)))) { }
+        }
+        catch (ApiException ex) when ((Int32)ex.Code == 500)
+        {
+            // 期望：服务端流式异常转 500 错误码（ApiClient 只保留 code + message，不透传内层异常）
+            return;
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"AOT 流回退抛出非守卫异常：{ex.GetType().Name} code={(ex is ApiException ae ? (Int32)ae.Code : -1)}: [{ex.Message}]", ex);
+        }
+
+        throw new Exception("AOT 下未触发动态代码守卫");
+    }
+
+    /// <summary>运行期类型注册：宽面入口语义可用（JIT 命中），AOT 下由编译器诊断 NLREM0003 提前拦截</summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "刻意验证运行期类型注册的宽面入口语义，本场景只断言直调结果")]
+    private static Task WideEntryRegister()
+    {
+        using var server = CreateTcpServer();
+        server.Register(typeof(SmokeController), "Sum");
+
+        var act = server.Manager.Find("Smoke/Sum") ?? throw new Exception("未找到动作 Smoke/Sum");
+        var rs = act.FastInvoker?.Invoke(new SmokeController(), [2, 5]);
+        if (rs is not Int32 n || n != 7) throw new Exception($"宽面入口直接调用结果错误 {rs}");
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>AOT 诊断开关：开启后启动阶段输出命中率，不改变业务行为</summary>
+    private static Task AotDiagnosticReport()
+    {
+        var sb = new System.Text.StringBuilder();
+        using var server = new ApiServer(PickPort())
+        {
+            ShowError = true,
+            ReuseAddress = true,
+            AotDiagnostic = true,
+            Log = new AotSmokeLog(sb),
+        };
+        server.Register<SmokeController>();
+        server.Start();
+
+        var text = sb.ToString();
+        if (!text.Contains("AOT diagnostic")) throw new Exception($"未输出 AOT 诊断：{text}");
+
+        return Task.CompletedTask;
+    }
+
+    private sealed class AotSmokeLog(System.Text.StringBuilder sb) : NewLife.Log.Logger
+    {
+        protected override void OnWrite(NewLife.Log.LogLevel level, String format, params Object?[] args) => sb.AppendLine(String.Format(format, args));
+    }
     #endregion
 
     #region 辅助
@@ -583,6 +674,33 @@ internal static class Program
         /// <summary>固定返回 1</summary>
         public Int32 Hidden() => 1;
     }
+
+    /// <summary>回退流控制器。刻意只以运行期实例注册（无生成器覆盖），用于验证 AOT 回退守卫</summary>
+    /// <remarks>成员由 <see cref="DynamicDependencyAttribute"/> 显式保留，因此宽面入口可按名发现动作，
+    /// 但生成器不会为它生成流式泵——正是回退分支的场景。</remarks>
+    public class FallbackStreamController
+    {
+        /// <summary>返回自定义值类型流（不在闭集内，必须回退到运行期泛型实例化）</summary>
+        public async IAsyncEnumerable<Tick> Ticks(Int32 count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                await Task.Yield();
+                yield return new Tick { Value = i };
+            }
+        }
+    }
+
+    /// <summary>自定义值类型。非闭集元素，用于触发回退路径</summary>
+    public struct Tick
+    {
+        /// <summary>序号</summary>
+        public Int32 Value;
+    }
+
+    /// <summary>显式保留回退控制器的公开方法，使宽面入口在 AOT 下仍能按名发现动作</summary>
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.PublicConstructors, typeof(FallbackStreamController))]
+    private static void PreserveFallbackController() { }
     #endregion
 }
 

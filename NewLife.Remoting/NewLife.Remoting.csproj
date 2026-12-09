@@ -44,7 +44,8 @@
     <PackageReadmeFile>README.nuget.md</PackageReadmeFile>
   </PropertyGroup>
 
-  <!-- net8.0+ 常驻启用 AOT 兼容性分析（对齐 NewLife.Core v12），net7.0 及以下不适用 -->
+  <!-- net8.0+ 常驻启用 AOT 兼容性分析（对齐 NewLife.Core v12），net7.0 及以下不适用。
+       注意：NativeAOT/裁剪仅 net8.0+ 目标受支持；net45/net461/netstandard2.x/net6.0 资产为旧宿主兼容，不参与 AOT 分析。 -->
   <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

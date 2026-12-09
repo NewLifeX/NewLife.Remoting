@@ -20,8 +20,10 @@
     <!-- SQLite 驱动的 AOT 路线：Microsoft.Data.Sqlite（SQLitePCLRaw 原生库）；System.Data.SQLite 为混合编译，不支持 NativeAOT -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
   </ItemGroup>
+  <!-- 静态引用驱动裁剪根：配合 XCode 驱动加载器的“程序集限定名”降级路径，在 AOT 下无需动态加载即可命中驱动。
+       消费 Extensions 的 NuGet 包时这些根由 buildTransitive/NewLife.Remoting.Extensions.targets 自动注入；
+       本工程用 ProjectReference（项目引用不传递包级 buildTransitive），故显式声明，行为与自动注入一致 -->
   <ItemGroup>
-    <!-- 静态引用驱动裁剪根：配合 XCode 驱动加载器的“程序集限定名”降级路径，在 AOT 下无需动态加载即可命中驱动 -->
     <TrimmerRootAssembly Include="Microsoft.Data.Sqlite" />
     <!-- 程序集名注意：bundle_e_sqlite3 包内的程序集名为 SQLitePCLRaw.batteries_v2 -->
     <TrimmerRootAssembly Include="SQLitePCLRaw.batteries_v2" />

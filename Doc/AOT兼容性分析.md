@@ -7,7 +7,7 @@
 
 ## 1. 现状摘要
 
-- **核心链路实测全通**：23 场景冒烟 JIT/AOT 双通（§2.1），覆盖 RPC 注册与调用、JSON 编解码、二进制直通、参数默认值、异步动作、流式（引用类型与值类型）、HTTP 入口、依赖注入、每请求实例化、通配路由、源生成命中与回退、内置 DTO 往返、客户端基类登录/心跳/事件/注销全链路、单方法注册、指令下发闭环（客户端命令分发与回执、服务端主动下发、会话管理器路由），以及简单类型直传与升级更新链路。
+- **核心链路实测全通**：26 场景冒烟 JIT/AOT 双通（§2.1），覆盖 RPC 注册与调用、JSON 编解码、二进制直通、参数默认值、异步动作、流式（引用类型与值类型）、HTTP 入口、依赖注入、每请求实例化、通配路由、源生成命中与回退、内置 DTO 往返、客户端基类登录/心跳/事件/注销全链路、单方法注册、指令下发闭环（客户端命令分发与回执、服务端主动下发、会话管理器路由），以及简单类型直传与升级更新链路。
 - **支持方式**：沿用 NewLife.Core 的「泛型/Type 入口保留注解 + 源生成器静态表 + 动态能力守卫」三件套，并为 Remoting 增补第五条生成器通道（动作分发表 + 流式泵 + 签名类型保留），见 §3。
 - **告警面已收敛**：`IsAotCompatible` 已对 net8.0/net10.0 常驻启用，库自身分析器告警由改造前 **19 条唯一告警** 收敛到 **0 条**；AOT 发布的 ILC 告警 **0 条**（§2.2）。
 - **改造中发现并修复 6 处库侧 AOT 缺陷**：HTTP 响应封套与客户端注销/升级参数使用匿名类型被裁剪、动作签名模型类型成员被裁剪等。这些缺陷在 JIT 下不可见，只有真机 AOT 才会暴露（§2.3 前 6 项）。
@@ -18,7 +18,7 @@
 
 ## 2. 实测数据
 
-### 2.1 运行期：23 场景冒烟（JIT/AOT 双通）
+### 2.1 运行期：26 场景冒烟（JIT/AOT 双通）
 
 | # | 场景 | # | 场景 |
 |---|------|---|------|
@@ -33,10 +33,12 @@
 | 17 | 单方法注册的静态委托与裁剪保留 | 18 | 客户端命令分发与回执上报 |
 | 19 | 服务端主动下发命令与设备回执 | 20 | 会话管理器命令下发与路由 |
 | 21 | 简单类型参数与返回值直传 | 22 | 升级信息与更新包处理链路 |
-| 23 | 多语言词表与本地化回退（`Locales/*.yml` 内嵌表） | — | — |
+| 23 | 多语言词表与本地化回退（`Locales/*.yml` 内嵌表） | 24 | 反射回退的 AOT 守卫（自定义值类型流 → 明确异常） |
+| 25 | 运行期类型注册的宽面入口语义 | 26 | AOT 诊断开关（启动输出委托/泵命中率） |
 
 > 场景 18/19/20 覆盖设备平台最典型的「指令下发」链路：客户端命令委托分发与回执（`CommandModel` 解码 → 命令匹配 → `CommandReplyModel` 上报）、服务端 `InvokeAll("Notify", …)` 主动下发（出站命令模型 JSON 不得退化为空对象）、`SessionManager.PublishAsync → code#json → 事件总线 → 会话路由`。
 > 场景 21 双向验证「简单类型不做 JSON 包装」这一设计约定（`Boolean`/`DateTime`/`Guid`/`TimeSpan`/枚举作参数与返回值）；场景 22 覆盖升级链路（`IUpgradeInfo` 接口返回类型往返、更新包哈希校验/解压/覆盖在临时目录内沙箱执行）；场景 23 验证 NewLife.Core v12 的多语言词表在 AOT 下可用——译文以 Deflate 压缩内嵌并由模块初始化器注册，不依赖 `ResourceManager` 与卫星程序集，简体中文命中、未注册语言回退英文。
+> 场景 24 反向验证守卫：以运行期实例注册（无生成器覆盖）的控制器返回自定义值类型流，AOT 下回退到运行期泛型实例化时必须明确报错（转 500 错误流帧），JIT 下则正常泵出；场景 25 验证 `Register(Type, "Method")` 宽面入口的直调语义；场景 26 验证 `AotDiagnostic` 开关在启动阶段输出委托/泵命中率而不改变业务行为。
 > AOT 判真：原生发布件入口 `Assembly.Location` 为空，而 JIT 基线为磁盘路径。冒烟工程固定「严格 AOT 姿态」（`PublishAot=true` 使 SDK 把 `RuntimeFeature.IsDynamicCodeSupported` 置为 false），两种运行的该值均为 False，**不作判别依据**。
 
 ### 2.2 编译期：分析器与 ILC 告警
@@ -52,6 +54,15 @@
 
 **当前均为 0 条**：库自身构建 0 条分析器告警（net8.0/net10.0 实测）；AOT 发布 ILC 告警 0 条（`AotSmoke`/`AotSmoke.Web` 实测；`AotSmoke.XCode` 仅剩 XCode 包自身 1 条 IL2072，见 §8.4）。
 说明：ILC 只认 `UnconditionalSuppressMessage`，不认 `#pragma warning disable`——库内声明一律用特性。
+
+**库侧诊断（NLREM 系列）**：源生成器除生成动作委托外，还会对「JIT 可用、AOT 静默降级」的下游调用写法给出编译期诊断。这些诊断默认 Info/Warning，不阻断构建；如需严格门禁可在应用工程用 `<WarningsAsErrors>NLREM0002;NLREM0003</WarningsAsErrors>` 自选。
+
+| 规则 | 严重度 | 触发场景 | 建议 |
+|------|:------:|---------|------|
+| NLREM0001 | Info | `InvokeAsync<Object>(...)` 且载荷不是字典/IPacket/`[JsonSerializable]` DTO | 声明具体返回类型，或改用字典 |
+| NLREM0002 | Warning | `Register(controller, method)` 的方法名不是字符串字面量 | 改用字符串字面量或泛型入口 |
+| NLREM0003 | Warning | 注册目标类型是运行期才确定的 `Type` 变量 | 改用泛型入口或 `typeof` 常量 |
+| NLREM0004 | Info | 动作返回 `IAsyncEnumerable<T>` 的 `T` 是内置闭集之外的自定义值类型 | 通过泛型入口注册以触发生成泵，或改用引用类型元素 |
 
 ### 2.3 改造中发现并修复的库侧缺陷
 
@@ -105,6 +116,7 @@
 
 ## 4. 下游使用指引
 
+- **AOT 支持范围（重要）**：**仅 net8.0 及以上目标框架支持 NativeAOT 与裁剪**，本包的 `IsAotCompatible` 也只对 net8.0+ 常驻启用。`net45`/`net461`/`netstandard2.0`/`netstandard2.1`/`net6.0` 资产用于兼容旧宿主，不参与 AOT 分析，也不随本包提供 AOT 保证——在旧 TFM 上评估 AOT 会拿到不同的条件编译分支（如 `JsonSerializableStub` 垫片）且无任何裁剪诊断。
 - **启用方式**：`<PublishAot>true</PublishAot>` 写在**应用工程**属性组内；**不要**用命令行全局属性传入（`-p:PublishAot=true` 会波及多 TFM 依赖项目的 net45 等目标，报 `NETSDK1207`）。
 - **控制器注册**：优先使用泛型入口 `server.Register<MyController>()`。该入口携带保留注解，AOT 下动作方法不会被裁剪，且源生成器会为其生成强类型调用委托。
   单方法注册 `server.Register(controllerInstance, "Method")` 走宽面入口，本身标注 `RequiresUnreferencedCode`；若该调用点对源生成器可见（编译期能确定控制器类型与方法名常量），生成器会为其生成委托并保留可反射元数据，AOT 下同样可用；传 `Type` 变量等运行期才确定的写法仍不支持。
@@ -116,12 +128,14 @@
   > 该约束同时适用于请求参数与响应模型；作为动作签名出现的类型额外由 `Preserve` 保留。
 - **XCode 设备实体（DefaultDeviceService）**：XCode v12.2 起实体工厂提供编译期确定的静态构造，但仍需两项应用侧配合（参考 `AotSmoke.XCode/`）：
   1. **工厂保留**——为每个实体类型以具体类型静态引用工厂入口（如 `_ = EntityFactory.GetFactory<MyDevice>();`，等价引用 `MyDevice.Meta.Factory`）；XCode 拦截器初始化等路径经 Type/反射创建工厂，未静态引用时 `DefaultEntityFactory<T>` 无参构造会被裁剪；
-  2. **SQLite 驱动路线**——引用 `Microsoft.Data.Sqlite` 包并添加裁剪根（`Microsoft.Data.Sqlite` 与 `SQLitePCLRaw.batteries_v2`/`provider.e_sqlite3`/`core` 四项）；`System.Data.SQLite` 为混合编译，AOT 下不可用。
+  2. **SQLite 驱动路线**——引用 `Microsoft.Data.Sqlite` 包。**裁剪根已由本包自动注入**（`buildTransitive/NewLife.Remoting.Extensions.targets`）：应用引用 `Microsoft.Data.Sqlite` 且 `PublishAot`/`PublishTrimmed` 时，自动追加 `Microsoft.Data.Sqlite` 与 `SQLitePCLRaw.batteries_v2`/`provider.e_sqlite3`/`core` 四项裁剪根，无需手工声明，也无需担心漏项。如需自行管理，可设 `<NewLifeRemotingAutoSqliteTrimmer>false</NewLifeRemotingAutoSqliteTrimmer>` 关闭。`System.Data.SQLite` 为混合编译，AOT 下不可用。
 - **简单类型（设计约定）**：**动作返回简单类型时直接传文本，不做 JSON 包装**，只有复杂对象才走 JSON 包装。实际报文形态：`Boolean`→`True`/`False`、`DateTime`→完整时间文本、枚举→名称、字符串→裸文本、`Guid`/`TimeSpan` 等→带引号字符串字面量、数值→数字文本。
   客户端解码时按**声明的返回类型**转换：声明同类型即可直接用（如 `InvokeAsync<Guid>`）；**声明 `Object` 时拿到原样文本**，由调用方按需 `ToInt()`/`ToDateTime()`/`ToBoolean()` 转换。
   > 该约定意味着跨语言客户端（JS/Python/Go）需按文本解析而非严格 JSON 解析标量；复杂对象仍为规范 JSON。
 - **JSON 宿主**：默认 `JsonHelper.Default`。如需 `System.Text.Json`，可注入 `NewLife.Serialization.SystemJson`（构造时传入应用的 `JsonSerializerContext`），或通过 `ServiceProvider` 注册 `IJsonHost`。
 - **遇到 "不支持 AOT/裁剪" 警告**：1) 确认该 API 是否在主链路；2) 需要就用泛型入口/保留注解处理；3) 动态能力 API（表达式编译、运行期泛型实例化）在 AOT 下必须关闭或规避（`DynamicCode.IsSupported`）。
+- **AOT 诊断开关**：`server.AotDiagnostic = true`（或 ApiClient 侧对应配置）后，启动阶段输出 `AOT diagnostic:` 前缀日志，给出动态代码可用性、动作调用委托命中数（源生成强类型委托）、流式泵注册数；AOT 下若存在未命中动作，额外输出一条警告提示改用泛型入口。排障时开启一次即可，不改变业务行为。
+- **编译期诊断（NLREM 系列）**：源生成器对「JIT 可用、AOT 静默降级」的调用写法给出诊断（见 §2.2 表）；默认 Info/Warning，可通过 `<WarningsAsErrors>NLREM0002;NLREM0003</WarningsAsErrors>` 在应用工程自行升级为阻断。
 - **排障提示**：`IsDynamicCodeSupported=False` 表示动态代码不可用（严格 AOT 姿态下 JIT 运行同样为 False）；`Assembly.Location` 为空是 AOT 正常表现，不要用它判断目录。
 
 ---
@@ -153,7 +167,7 @@ dotnet build NewLife.Remoting\NewLife.Remoting.csproj -c Release
 # 2) 源生成器单测
 dotnet test XUnitTest.SourceGenerator -c Release
 
-# 3) 冒烟实测（23 场景工程；PublishAot 写在工程文件内）
+# 3) 冒烟实测（26 场景工程；PublishAot 写在工程文件内）
 dotnet run -c Release --project AotSmoke\AotSmoke.csproj                    # JIT 姿态基线
 dotnet publish AotSmoke\AotSmoke.csproj -c Release -r win-x64 -o out        # NativeAOT 真编译（期望 0 条 ILC 告警）
 .\out\AotSmoke.exe                                                          # AOT 运行，逐场景 PASS/FAIL（非 0 退出码即失败）
