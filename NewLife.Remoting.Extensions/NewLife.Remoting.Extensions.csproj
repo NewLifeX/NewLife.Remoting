@@ -65,6 +65,11 @@
   <ItemGroup>
     <Content Include="..\Doc\leaf.png" Link="leaf.png" PackagePath="\" />
   </ItemGroup>
+  <!-- NativeAOT 辅助：引用 Microsoft.Data.Sqlite 且发布为 AOT/裁剪时自动注入裁剪根，避免应用手工漏项
+       文件名须与包 ID 一致，NuGet 才会自动导入（约定式 buildTransitive） -->
+  <ItemGroup>
+    <None Include="buildTransitive\NewLife.Remoting.Extensions.targets" Pack="true" PackagePath="buildTransitive" Visible="false" />
+  </ItemGroup>
   <ItemGroup>
     <None Include="..\README.nuget.md">
       <Pack>True</Pack>

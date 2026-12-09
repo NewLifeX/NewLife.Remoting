@@ -1,0 +1,39 @@
+<Project>
+
+  <!--
+    NewLife.Remoting.Extensions 的 NativeAOT 自动裁剪根。
+
+    背景：DefaultDeviceService 走 NewLife.XCode 实体 + SQLite 时，XCode 驱动加载器在 AOT 下依赖
+    「程序集限定名」降级路径，因此 Microsoft.Data.Sqlite 及其 SQLitePCLRaw 原生库必须以裁剪根（TrimmerRootAssembly）
+    形式保留。手工在应用工程逐条声明容易漏项，漏一项即登录全链路失效。
+
+    策略：应用引用 Microsoft.Data.Sqlite 且启用 PublishAot/PublishTrimmed 时，自动注入四项裁剪根；
+    应用已自行声明时去重；可用 NewLifeRemotingAutoSqliteTrimmer=false 关闭。
+  -->
+
+  <PropertyGroup>
+    <!-- 关闭开关：默认开启；应用如需自行管理裁剪根可显式置 false -->
+    <NewLifeRemotingAutoSqliteTrimmer Condition="'$(NewLifeRemotingAutoSqliteTrimmer)' == ''">true</NewLifeRemotingAutoSqliteTrimmer>
+
+    <!-- 是否处于裁剪/AOT 发布场景 -->
+    <_NewLifeRemotingTrimming Condition="'$(PublishAot)' == 'true' or '$(PublishTrimmed)' == 'true'">true</_NewLifeRemotingTrimming>
+  </PropertyGroup>
+
+  <Target Name="_NewLifeRemotingAddSqliteTrimmerRoots" BeforeTargets="PrepareForILLink"
+          Condition="'$(NewLifeRemotingAutoSqliteTrimmer)' == 'true' and '$(_NewLifeRemotingTrimming)' == 'true'">
+    <!-- 只有应用真的引用了 Microsoft.Data.Sqlite 才注入 -->
+    <ItemGroup>
+      <_NewLifeRemotingSqliteRef Include="@(PackageReference)" Condition="'%(Identity)' == 'Microsoft.Data.Sqlite'" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'@(_NewLifeRemotingSqliteRef)' != ''">
+      <!-- 只在应用尚未声明时注入，避免重复项 -->
+      <TrimmerRootAssembly Include="Microsoft.Data.Sqlite" Condition="!@(TrimmerRootAssembly->AnyHaveMetadataValue('Identity', 'Microsoft.Data.Sqlite'))" />
+      <TrimmerRootAssembly Include="SQLitePCLRaw.batteries_v2" Condition="!@(TrimmerRootAssembly->AnyHaveMetadataValue('Identity', 'SQLitePCLRaw.batteries_v2'))" />
+      <TrimmerRootAssembly Include="SQLitePCLRaw.provider.e_sqlite3" Condition="!@(TrimmerRootAssembly->AnyHaveMetadataValue('Identity', 'SQLitePCLRaw.provider.e_sqlite3'))" />
+      <TrimmerRootAssembly Include="SQLitePCLRaw.core" Condition="!@(TrimmerRootAssembly->AnyHaveMetadataValue('Identity', 'SQLitePCLRaw.core'))" />
+    </ItemGroup>
+  </Target>
+
+</Project>
+
