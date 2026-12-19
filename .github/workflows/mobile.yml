@@ -67,13 +67,14 @@ jobs:
     - name: Setup dotNET
       uses: actions/setup-dotnet@v6
       with:
-        # macos-26 默认 Xcode 26.6；固定 10.0.100 并使用 SDK 自带 iOS workload（26.5），
-        # 避免更新到 27.1 后要求尚未提供的 Xcode 27.1
-        dotnet-version: 10.0.100
+        # 与 macos-26 的 Xcode 26.6 配套的正式 workload set 使用 10.0.300 通道。
+        dotnet-version: 10.0.302
     - name: Show Xcode
       run: xcodebuild -version
     - name: Install iOS workload
-      run: dotnet workload install ios --skip-manifest-update
+      run: |
+        dotnet workload install ios --version 10.0.302.1
+        dotnet workload list
     - name: Run iOS smoke
       run: bash ./Samples/MobileSmoke/run-ios.sh
     - name: Upload iOS artifacts
