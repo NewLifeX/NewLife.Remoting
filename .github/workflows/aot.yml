@@ -28,11 +28,9 @@ jobs:
     - name: Setup dotNET
       uses: actions/setup-dotnet@v6
       with:
-        # net8.0 目标需要 8.x SDK 提供对应目标包（runner 镜像已不再预装旧版 SDK）
-        dotnet-version: |
-          8.x
-          10.x
-          11.x
+        # 统一以 11.x 选择 SDK，仍分别保留 net8.0/net10.0/net11.0 的编译检查。
+        # 最新 SDK 的 NuGet 还原不会忽略项目中的其它 TFM（例如移动端冒烟）。
+        dotnet-version: 11.x
     - name: 分析器零告警构建（-warnaserror 阻断新增告警）
       run: |
         dotnet build NewLife.Remoting/NewLife.Remoting.csproj -f net8.0 -c Release --nologo -warnaserror
@@ -82,15 +80,16 @@ jobs:
     - name: Setup dotNET
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: 10.x
+        # 编译 net10.0 不需要移除其它目标的 SDK：运行时固定 net10.0，原生编译与测试工具由 11.x SDK 提供。
+        dotnet-version: 11.x
     - name: Install NativeAOT Prerequisites (Linux)
       if: runner.os == 'Linux'
       run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
     - name: JIT Baseline (23 + 11 + 6 场景)
       run: |
-        dotnet run -c Release --project AotSmoke/AotSmoke.csproj
-        dotnet run -c Release --project AotSmoke.Web/AotSmoke.Web.csproj
-        dotnet run -c Release --project AotSmoke.XCode/AotSmoke.XCode.csproj
+        dotnet run -c Release --project AotSmoke/AotSmoke.csproj -f net10.0
+        dotnet run -c Release --project AotSmoke.Web/AotSmoke.Web.csproj -f net10.0
+        dotnet run -c Release --project AotSmoke.XCode/AotSmoke.XCode.csproj -f net10.0
     - name: Publish NativeAOT (三工程)
       run: |
         dotnet publish AotSmoke/AotSmoke.csproj -c Release -r ${{ matrix.rid }} -o AotSmoke/bin/aot-out
@@ -131,8 +130,8 @@ jobs:
           bash /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/share/dotnet >/dev/null
           ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet
           export DOTNET_CLI_TELEMETRY_OPTOUT=1
-          dotnet run -c Release --project AotSmoke/AotSmoke.csproj
-          dotnet publish AotSmoke/AotSmoke.csproj -c Release -r ${{ matrix.rid }} -o AotSmoke/bin/aot-out
+          dotnet run -c Release --project AotSmoke/AotSmoke.csproj -f net10.0
+          dotnet publish AotSmoke/AotSmoke.csproj -c Release -f net10.0 -r ${{ matrix.rid }} -o AotSmoke/bin/aot-out
           ./AotSmoke/bin/aot-out/AotSmoke
         '
 
