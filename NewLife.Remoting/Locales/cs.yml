@@ -134,3 +134,7 @@
 "Default language: {0}": "Výchozí jazyk: {0}"
 "Unsupported default language: {0}": "Nepodporovaný výchozí jazyk: {0}"
 "Save default language failed: {0}": "Uložení výchozího jazyka se nezdařilo: {0}"
+"AOT diagnostic: dynamic code supported={0}": "Podpora dynamického kódu={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Zásah vyvolávače {0}/{1} (generované silně typované delegáty)"
+"AOT diagnostic: stream pumps registered={0}": "Registrované proudy={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "Akce bez vyvolávače generovaného zdrojem: {0}; použije se reflexe, která může v NativeAOT selhat; zaregistrujte řadiče pomocí Register<TService>()"

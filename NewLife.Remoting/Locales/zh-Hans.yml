@@ -134,3 +134,7 @@
 "Default language: {0}": "默认语言：{0}"
 "Unsupported default language: {0}": "不支持默认语言：{0}"
 "Save default language failed: {0}": "保存默认语言失败：{0}"
+"AOT diagnostic: dynamic code supported={0}": "支持动态代码={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "调用委托命中 {0}/{1}（源生成强类型委托）"
+"AOT diagnostic: stream pumps registered={0}": "已注册流式泵={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "{0} 个动作没有源生成的调用委托，将回退到反射，在 NativeAOT 下可能失败；请使用 Register<TService>() 注册控制器"

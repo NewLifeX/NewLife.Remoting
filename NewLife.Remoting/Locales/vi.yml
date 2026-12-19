@@ -134,3 +134,7 @@
 "Default language: {0}": "Ngôn ngữ mặc định: {0}"
 "Unsupported default language: {0}": "Ngôn ngữ mặc định không được hỗ trợ: {0}"
 "Save default language failed: {0}": "Lưu ngôn ngữ mặc định thất bại: {0}"
+"AOT diagnostic: dynamic code supported={0}": "Hỗ trợ mã động={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Lượt khớp bộ gọi {0}/{1} (đại biểu có kiểu chặt chẽ được tạo từ mã nguồn)"
+"AOT diagnostic: stream pumps registered={0}": "Bơm luồng đã đăng ký={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "Có {0} thao tác không có bộ gọi được tạo từ mã nguồn nên phải dùng phản xạ, điều này có thể lỗi trên NativeAOT; hãy đăng ký bộ điều khiển bằng Register<TService>()"

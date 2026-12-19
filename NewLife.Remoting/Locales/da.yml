@@ -134,3 +134,7 @@
 "Default language: {0}": "Standardsprog: {0}"
 "Unsupported default language: {0}": "Ikke-understøttet standardsprog: {0}"
 "Save default language failed: {0}": "Lagring af standardsprog mislykkedes: {0}"
+"AOT diagnostic: dynamic code supported={0}": "Dynamisk kode understøttet={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Invoker-trafik {0}/{1} (kildegenererede, stærkt typede delegater)"
+"AOT diagnostic: stream pumps registered={0}": "Registrerede strømpumper={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "Handlinger uden en kildegenereret invoker: {0}; de falder tilbage til refleksion, som kan fejle under NativeAOT. Registrer controllere med Register<TService>()"

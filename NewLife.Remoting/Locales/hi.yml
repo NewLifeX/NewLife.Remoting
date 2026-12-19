@@ -134,3 +134,7 @@
 "Default language: {0}": "डिफ़ॉल्ट भाषा: {0}"
 "Unsupported default language: {0}": "डिफ़ॉल्ट भाषा समर्थित नहीं है: {0}"
 "Save default language failed: {0}": "डिफ़ॉल्ट भाषा सहेजना विफल: {0}"
+"AOT diagnostic: dynamic code supported={0}": "गतिशील कोड समर्थित={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "इनवोकर मिलान {0}/{1} (स्रोत से उत्पन्न सुदृढ़ टाइप डेलिगेट)"
+"AOT diagnostic: stream pumps registered={0}": "पंजीकृत स्ट्रीम पंप={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "स्रोत से उत्पन्न इनवोकर रहित {0} क्रियाएँ परावर्तन पर निर्भर होती हैं, जो NativeAOT में विफल हो सकता है; Register<TService>() के माध्यम से नियंत्रकों को पंजीकृत करें"

@@ -134,3 +134,7 @@
 "Default language: {0}": "Limba implicită: {0}"
 "Unsupported default language: {0}": "Limbă implicită neacceptată: {0}"
 "Save default language failed: {0}": "Salvarea limbii implicite a eșuat: {0}"
+"AOT diagnostic: dynamic code supported={0}": "Cod dinamic suportat={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Potriviri ale apelantului {0}/{1} (delegati puternic tipizați generați din sursă)"
+"AOT diagnostic: stream pumps registered={0}": "Pompe de flux înregistrate={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "{0} acțiuni fără un apelant generat din sursă folosesc reflecția, care poate eșua în NativeAOT; înregistrați controlerele prin Register<TService>()"

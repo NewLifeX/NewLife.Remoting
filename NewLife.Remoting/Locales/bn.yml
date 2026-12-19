@@ -134,3 +134,7 @@
 "Default language: {0}": "ডিফল্ট ভাষা: {0}"
 "Unsupported default language: {0}": "ডিফল্ট ভাষা সমর্থিত নয়: {0}"
 "Save default language failed: {0}": "ডিফল্ট ভাষা সংরক্ষণ ব্যর্থ: {0}"
+"AOT diagnostic: dynamic code supported={0}": "ডাইনামিক কোড সমর্থিত={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "রেফারি সফল {0}/{1} (সোর্স-জেনারেটেড শক্ত-টাইপড ডেলিগেট)"
+"AOT diagnostic: stream pumps registered={0}": "স্ট্রিম পাম্প নিবন্ধিত={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "{0}টি অ্যাকশনের সোর্স-জেনারেটেড রেফারি নেই, তাই এগুলি প্রতিফলনের মাধ্যমে ফলব্যাক করে, যা NativeAOT-এ ব্যর্থ হতে পারে; Register<TService>() দিয়ে কন্ট্রোলার নিবন্ধন করুন"

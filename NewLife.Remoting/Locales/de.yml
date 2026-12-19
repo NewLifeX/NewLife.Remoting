@@ -134,3 +134,7 @@
 "Default language: {0}": "Standardsprache: {0}"
 "Unsupported default language: {0}": "Nicht unterstützte Standardsprache: {0}"
 "Save default language failed: {0}": "Speichern der Standardsprache fehlgeschlagen: {0}"
+"AOT diagnostic: dynamic code supported={0}": "Dynamischen Code unterstützt={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Aufrufer-Treffer {0}/{1} (quellgenerierte, stark typisierte Delegaten)"
+"AOT diagnostic: stream pumps registered={0}": "Registrierte Streampumpen={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "{0} Aktion(en) ohne einen quellgenerierten Aufrufer fallen auf Reflexion zurück, was unter NativeAOT fehlschlagen kann. Registrieren Sie Controller über Register<TService>()"

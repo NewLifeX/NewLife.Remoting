@@ -39,6 +39,31 @@ public class LocalizationTests
     /// <summary>NewLife.Remoting.Extensions 词条</summary>
     private const String ExtKey = "Authentication failed";
 
+    private const String AotDiagnosticKey = "AOT diagnostic: stream pumps registered={0}";
+
+    [Fact(DisplayName = "多语言：AOT 诊断日志按日志语言翻译并保留泵数量")]
+    public void AotDiagnostic_LogTranslation()
+    {
+        var saved = Localization.Culture;
+        var savedLog = Localization.LogCulture;
+        try
+        {
+            Localization.Culture = CultureInfo.GetCultureInfo("de-DE");
+            Localization.LogCulture = CultureInfo.GetCultureInfo("zh-CN");
+            var log = new CaptureLog();
+
+            log.Info(AotDiagnosticKey, 4);
+
+            Assert.Equal("已注册流式泵=4", log.Message);
+            Assert.Equal("Registrierte Streampumpen={0}", Localization.Translate(AotDiagnosticKey));
+        }
+        finally
+        {
+            Localization.Culture = saved;
+            Localization.LogCulture = savedLog;
+        }
+    }
+
     #region 中文
     [Fact(DisplayName = "多语言：简体中文按英文原文查到组件译文")]
     public void Translate_zh_Hans()
@@ -50,6 +75,7 @@ public class LocalizationTests
 
             Assert.Equal("未指定服务端地址。", Localization.Translate(CoreKey));
             Assert.Equal("认证失败", Localization.Translate(ExtKey));
+            Assert.Equal("已注册流式泵={0}", Localization.Translate(AotDiagnosticKey));
         }
         finally
         {

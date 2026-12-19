@@ -134,3 +134,7 @@
 "Default language: {0}": "Oletuskieli: {0}"
 "Unsupported default language: {0}": "Oletuskieltä ei tueta: {0}"
 "Save default language failed: {0}": "Oletuskielen tallennus epäonnistui: {0}"
+"AOT diagnostic: dynamic code supported={0}": "Dynamiikka koodi tuettu={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Kutsujen osumat {0}/{1} (lähdekoodin luomat vahvasti tyypitetyt delegaatit)"
+"AOT diagnostic: stream pumps registered={0}": "Rekisteröidyt virtapumput={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "Toiminnot ilman lähdekoodin luomaa kutsujaa: {0}. Ne käyttävät heijastusta, joka voi epäonnistua NativeAOT-ympäristössä. Rekisteröi ohjaimet Register<TService>() kautta"

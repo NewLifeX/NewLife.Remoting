@@ -134,3 +134,7 @@
 "Default language: {0}": "Standardspråk: {0}"
 "Unsupported default language: {0}": "Standardspråket stöds inte: {0}"
 "Save default language failed: {0}": "Det gick inte att spara standardspråket: {0}"
+"AOT diagnostic: dynamic code supported={0}": "Dynamisk kod stöds={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Anropsträffar {0}/{1} (källgenererade starkt typade ombud)"
+"AOT diagnostic: stream pumps registered={0}": "Registrerade strömpumpar={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "Åtgärder utan en källgenererad anropare: {0}; de använder reflektion, som kan misslyckas under NativeAOT. Registrera kontroller via Register<TService>()"

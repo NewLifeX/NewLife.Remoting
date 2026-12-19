@@ -134,3 +134,7 @@
 "Default language: {0}": "Varsayılan dil: {0}"
 "Unsupported default language: {0}": "Varsayılan dil desteklenmiyor: {0}"
 "Save default language failed: {0}": "Varsayılan dil kaydedilemedi: {0}"
+"AOT diagnostic: dynamic code supported={0}": "Dinamik kod desteği={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Çağrı eşleşmeleri {0}/{1} (kaynaktan oluşturulan güçlü tür belirtimli delegeler)"
+"AOT diagnostic: stream pumps registered={0}": "Kayıtlı akış pompaları={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "Kaynaktan oluşturulmuş çağırıcıya sahip olmayan {0} eylem yansımaya geri dönüyor; NativeAOT altında bu başarısız olabilir. Denetleyicileri Register<TService>() ile kaydedin"

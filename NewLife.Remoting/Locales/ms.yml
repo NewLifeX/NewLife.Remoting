@@ -134,3 +134,7 @@
 "Default language: {0}": "Bahasa lalai: {0}"
 "Unsupported default language: {0}": "Bahasa lalai tidak disokong: {0}"
 "Save default language failed: {0}": "Gagal menyimpan bahasa lalai: {0}"
+"AOT diagnostic: dynamic code supported={0}": "Kod dinamik disokong={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Padanan pemanggil {0}/{1} (delegat bertaip kuat yang dijana sumber)"
+"AOT diagnostic: stream pumps registered={0}": "Pam aliran berdaftar={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "{0} tindakan tanpa pemanggil yang dijana sumber kembali kepada pantulan, yang mungkin gagal di bawah NativeAOT; daftar pengawal melalui Register<TService>()"

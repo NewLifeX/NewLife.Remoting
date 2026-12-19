@@ -134,3 +134,7 @@
 "Default language: {0}": "Langue par défaut : {0}"
 "Unsupported default language: {0}": "Langue par défaut non prise en charge : {0}"
 "Save default language failed: {0}": "Échec de l'enregistrement de la langue par défaut : {0}"
+"AOT diagnostic: dynamic code supported={0}": "Code dynamique pris en charge={0}"
+"AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Appels résolus {0}/{1} (délégués fortement typés générés à partir du code source)"
+"AOT diagnostic: stream pumps registered={0}": "Pompes de flux enregistrées={0}"
+"AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "{0} action(s) sans appelant généré à partir du code source utilisent la réflexion, qui peut échouer avec NativeAOT ; enregistrez les contrôleurs avec Register<TService>()"
