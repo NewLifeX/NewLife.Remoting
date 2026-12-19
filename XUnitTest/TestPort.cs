@@ -94,26 +94,29 @@ internal static class TestPort
                 _used.Add(port + 1);
             }
 
-            if (CanBind(port, SocketType.Stream) && CanBind(port, SocketType.Dgram)) return port;
+            if (CanBind(port, SocketType.Stream) && CanBind(port, SocketType.Dgram) &&
+                CanBind(port, SocketType.Stream, AddressFamily.InterNetworkV6) && CanBind(port, SocketType.Dgram, AddressFamily.InterNetworkV6)) return port;
         }
 
         throw new InvalidOperationException($"分片 {_slot.Shard} 的候选端口段 {PoolBase + _shardOffset}~{PoolBase + _shardOffset + slice - 1} 内没有同时可用于 TCP/UDP 的端口");
     }
 
-    private static Boolean CanBind(Int32 port, SocketType type)
+    private static Boolean CanBind(Int32 port, SocketType type, AddressFamily family = AddressFamily.InterNetwork)
     {
         var netType = type == SocketType.Stream ? NetType.Tcp : NetType.Udp;
+        var address = family == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any;
 
         // 与 NetServer.CreateServer 相同口径：已有监听者的端口一律跳过。
         // 对端可能设置了 SO_REUSEADDR（如 Syncthing 等 Go 程序），此时裸 bind 探测会误判“可绑”，
         // 而 NetServer 会按 CheckPort 拒绝该地址，导致“Failed to listen to all ports”
-        if (IPAddress.Any.CheckPort(netType, port)) return false;
-
         var protocol = type == SocketType.Stream ? System.Net.Sockets.ProtocolType.Tcp : System.Net.Sockets.ProtocolType.Udp;
-        using var socket = new Socket(AddressFamily.InterNetwork, type, protocol);
+        using var socket = new Socket(family, type, protocol);
+        if (family == AddressFamily.InterNetworkV6) socket.DualMode = true;
         try
         {
-            socket.Bind(new IPEndPoint(IPAddress.Any, port));
+            // 按 NetServer 的地址与套接字类型检查占用，避免只探测 IPv4 而漏掉 IPv6 或双栈服务。
+            if (address.CheckPort(netType, port)) return false;
+            socket.Bind(new IPEndPoint(address, port));
             return true;
         }
         catch (SocketException)

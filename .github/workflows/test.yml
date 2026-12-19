@@ -146,16 +146,19 @@ jobs:
         cache: true
         cache-dependency-path: '**/*.csproj'
     - name: Build
-      # 静态图仍须评估所有 TFM，先固定 SDK 与目标框架，避免当前 runner 的 SDK 因其它 TFM 报 NETSDK1045。
+      # 旧 SDK 的静态图也会评估未选中的 TFM；还原时明确 TargetFramework，构建不引入额外 SDK 门禁。
       run: |
-        dotnet build NewLife.Remoting/NewLife.Remoting.csproj -c Release -f ${{ matrix.framework }}
-        dotnet build NewLife.Remoting.Extensions/NewLife.Remoting.Extensions.csproj -c Release -f ${{ matrix.framework }}
+        dotnet restore NewLife.Remoting/NewLife.Remoting.csproj --disable-parallel -p:TargetFramework=${{ matrix.framework }}
+        dotnet build NewLife.Remoting/NewLife.Remoting.csproj -c Release -f ${{ matrix.framework }} --no-restore
+        dotnet restore NewLife.Remoting.Extensions/NewLife.Remoting.Extensions.csproj --disable-parallel -p:TargetFramework=${{ matrix.framework }}
+        dotnet build NewLife.Remoting.Extensions/NewLife.Remoting.Extensions.csproj -c Release -f ${{ matrix.framework }} --no-restore
     - name: Test (XUnitTest)
       # blame-hang：用例挂起时超时转储，便于事后定位（正常单 job 约 1 分钟，远小于 15 分钟阈值）；
       # dump-type 取值 full/mini/none 区分大小写，写 Mini 会让 dotnet test 直接报参数错误、整个 job 秒退
       # 仅无 SQLite 能力的矩阵行使用 Requires!=Sqlite，无过滤行保持空以运行同一 TFM 的全部测试。
       run: >
-        dotnet test XUnitTest/XUnitTest.csproj -c Release -f ${{ matrix.framework }}
+        dotnet restore XUnitTest/XUnitTest.csproj --disable-parallel -p:TargetFramework=${{ matrix.framework }} &&
+        dotnet test XUnitTest/XUnitTest.csproj -c Release -f ${{ matrix.framework }} --no-restore
         --blame-hang-timeout 15m --blame-hang-dump-type mini
         ${{ matrix.filter && '--filter "Requires!=Sqlite"' }}
         --logger "trx;LogFileName=XUnitTest-${{ matrix.name }}.trx" --results-directory TestResults
@@ -257,12 +260,13 @@ jobs:
           set -e
           apk add --no-cache bash curl icu-libs krb5-libs libgcc libstdc++ tzdata >/dev/null
           curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
-          # SDK 负责目标评估和 MSBuild；测试进程仍运行 net10.0 的测试资产。
-          # 用 11.x SDK 的 NuGet 还原保留同解决方案的 net11.0 目标，不触发 NETSDK1045。
+          # SDK 负责目标评估与 MSBuild，net10.0 运行时用于实际测试进程。
           bash /tmp/dotnet-install.sh --channel 11.0 --install-dir /usr/share/dotnet >/dev/null
+          bash /tmp/dotnet-install.sh --channel 10.0 --runtime dotnet --install-dir /usr/share/dotnet >/dev/null
           ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet
-          dotnet --info
-          dotnet test XUnitTest/XUnitTest.csproj -f net10.0 -c Release --nologo ${{ matrix.filter && '--filter "Requires!=Sqlite"' }}
+          dotnet --list-runtimes
+          dotnet restore XUnitTest/XUnitTest.csproj --disable-parallel -p:TargetFramework=net10.0
+          dotnet test XUnitTest/XUnitTest.csproj -f net10.0 -c Release --no-restore --nologo ${{ matrix.filter && '--filter "Requires!=Sqlite"' }}
         '
 
   # 龙芯 LA64（linux-loongarch64）：无官方 runner / runtime pack / NativeAOT，QEMU 用户态仿真执行（观察期）。
