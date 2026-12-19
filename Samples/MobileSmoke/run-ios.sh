@@ -20,11 +20,14 @@ ARTIFACTS="$ROOT/Bin/MobileSmoke/artifacts"
 mkdir -p "$ARTIFACTS"
 
 # 项目是 android+ios 双目标，必须把目标框架收窄到单一平台；
-# 否则 macOS 上还原期仍会解析 Android workload，缺失时直接 NETSDK1178
+# 否则 macOS 上还原期仍会解析 Android workload，缺失时直接 NETSDK1178。
+# 模拟器不发布，跳过 AOT/裁剪；先产出可直接运行的模拟器包，再交给模拟器完成断言。
 dotnet build "$PROJECT" -c "$CONFIGURATION" -f net10.0-ios \
-  -p:MobileTargetFramework=net10.0-ios -p:RuntimeIdentifier="$RUNTIME" --nologo
+  -p:MobileTargetFramework=net10.0-ios -p:RuntimeIdentifier="$RUNTIME" \
+  -p:PublishAot=false -p:PublishTrimmed=false -p:MtouchUseInterpreter=true \
+  -p:MtouchUseLlvm=false --nologo
 
-APP="$(find "$ROOT/Bin/MobileSmoke" -maxdepth 6 -name "*.app" -print -quit)"
+APP="$(find "$ROOT/Bin/MobileSmoke/net10.0-ios/$RUNTIME" -maxdepth 3 -name "*.app" -print -quit 2>/dev/null || true)"
 if [ -z "$APP" ]; then
   echo "iOS app bundle not found."
   exit 1
@@ -37,7 +40,10 @@ if [ -z "$UDID" ]; then
 fi
 
 xcrun simctl boot "$UDID" 2>/dev/null || true
-xcrun simctl bootstatus "$UDID" -b
+xcrun simctl bootstatus "$UDID" -b > "$ARTIFACTS/ios-boot.log" 2>&1 || {
+  cat "$ARTIFACTS/ios-boot.log"
+  exit 1
+}
 xcrun simctl install "$UDID" "$APP"
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
@@ -62,5 +68,11 @@ fi
 
 cp "$RESULT" "$ARTIFACTS/ios-smoke.json"
 cat "$RESULT"
-grep -q '"fail":0' "$RESULT"
+python3 - "$RESULT" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as stream:
+    result = json.load(stream)
+if not result.get("pass") or result.get("fail") != 0:
+    raise SystemExit("iOS smoke did not pass")
+PY
 echo "iOS smoke passed."

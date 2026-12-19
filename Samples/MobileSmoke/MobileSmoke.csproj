@@ -15,7 +15,7 @@
     <ApplicationId>com.newlife.smoke.remoting</ApplicationId>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-    <OutputPath>..\..\Bin\MobileSmoke</OutputPath>
+    <OutputPath>..\..\Bin\MobileSmoke\$(TargetFramework)\$(RuntimeIdentifier)\</OutputPath>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -29,6 +29,10 @@
   <PropertyGroup Condition="$(TargetFramework.Contains('-ios'))">
     <SupportedOSPlatformVersion>13.0</SupportedOSPlatformVersion>
     <MtouchLink>None</MtouchLink>
+    <PublishAot>false</PublishAot>
+    <PublishTrimmed>false</PublishTrimmed>
+    <MtouchUseLlvm>false</MtouchUseLlvm>
+    <MtouchUseInterpreter>true</MtouchUseInterpreter>
   </PropertyGroup>
 
   <ItemGroup>
