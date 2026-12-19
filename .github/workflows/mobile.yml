@@ -66,16 +66,19 @@ jobs:
     - uses: actions/checkout@v7
     - name: Setup dotNET
       uses: actions/setup-dotnet@v6
-      with:
+      env:
         # macos-26 预装了其他 SDK 的 workload；使用独立目录，避免测试 job 修改镜像或混用两套清单。
+        DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet-ios
+      with:
         dotnet-version: 10.0.302
-        install-dir: ${{ runner.temp }}/dotnet-ios
+        check-latest: false
     - name: Show Xcode
       run: xcodebuild -version
     - name: Install iOS workload
       env:
         DOTNET_ROOT: ${{ runner.temp }}/dotnet-ios
       run: |
+        test -x "$DOTNET_ROOT/dotnet"
         "$DOTNET_ROOT/dotnet" workload install ios --version 10.0.302.1
         "$DOTNET_ROOT/dotnet" workload list
     - name: Run iOS smoke
