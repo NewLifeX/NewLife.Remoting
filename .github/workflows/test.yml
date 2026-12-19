@@ -146,11 +146,13 @@ jobs:
         cache: true
         cache-dependency-path: '**/*.csproj'
     - name: Build
-      # 旧 SDK 的静态图也会评估未选中的 TFM；还原时明确 TargetFramework，构建不引入额外 SDK 门禁。
+      # 先按真实 TFM 还原普通项目引用会构建的分析器；父项目的成功还原仍可能重写它的资产。
       run: |
+        dotnet restore NewLife.Remoting.SourceGenerator/NewLife.Remoting.SourceGenerator.csproj --disable-parallel -p:TargetFramework=netstandard2.0
         dotnet restore NewLife.Remoting/NewLife.Remoting.csproj --disable-parallel -p:TargetFramework=${{ matrix.framework }}
-        dotnet build NewLife.Remoting/NewLife.Remoting.csproj -c Release -f ${{ matrix.framework }} --no-restore
         dotnet restore NewLife.Remoting.Extensions/NewLife.Remoting.Extensions.csproj --disable-parallel -p:TargetFramework=${{ matrix.framework }}
+        dotnet restore NewLife.Remoting.SourceGenerator/NewLife.Remoting.SourceGenerator.csproj --disable-parallel -p:TargetFramework=netstandard2.0
+        dotnet build NewLife.Remoting/NewLife.Remoting.csproj -c Release -f ${{ matrix.framework }} --no-restore
         dotnet build NewLife.Remoting.Extensions/NewLife.Remoting.Extensions.csproj -c Release -f ${{ matrix.framework }} --no-restore
     - name: Test (XUnitTest)
       # blame-hang：用例挂起时超时转储，便于事后定位（正常单 job 约 1 分钟，远小于 15 分钟阈值）；
@@ -158,6 +160,7 @@ jobs:
       # 仅无 SQLite 能力的矩阵行使用 Requires!=Sqlite，无过滤行保持空以运行同一 TFM 的全部测试。
       run: >
         dotnet restore XUnitTest/XUnitTest.csproj --disable-parallel -p:TargetFramework=${{ matrix.framework }} &&
+        dotnet restore NewLife.Remoting.SourceGenerator/NewLife.Remoting.SourceGenerator.csproj --disable-parallel -p:TargetFramework=netstandard2.0 &&
         dotnet test XUnitTest/XUnitTest.csproj -c Release -f ${{ matrix.framework }} --no-restore
         --blame-hang-timeout 15m --blame-hang-dump-type mini
         ${{ matrix.filter && '--filter "Requires!=Sqlite"' }}
@@ -266,6 +269,7 @@ jobs:
           ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet
           dotnet --list-runtimes
           dotnet restore XUnitTest/XUnitTest.csproj --disable-parallel -p:TargetFramework=net10.0
+          dotnet restore NewLife.Remoting.SourceGenerator/NewLife.Remoting.SourceGenerator.csproj --disable-parallel -p:TargetFramework=netstandard2.0
           dotnet test XUnitTest/XUnitTest.csproj -f net10.0 -c Release --no-restore --nologo ${{ matrix.filter && '--filter "Requires!=Sqlite"' }}
         '
 
