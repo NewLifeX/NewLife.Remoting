@@ -21,11 +21,10 @@ mkdir -p "$ARTIFACTS"
 
 # 项目是 android+ios 双目标，必须把目标框架收窄到单一平台；
 # 否则 macOS 上还原期仍会解析 Android workload，缺失时直接 NETSDK1178。
-# 模拟器不发布，跳过 AOT/裁剪；先产出可直接运行的模拟器包，再交给模拟器完成断言。
+# 模拟器不发布；用解释器运行预编译包，由模拟器执行全部断言。程序集的链接方式由项目中的 MtouchLink 控制。
 dotnet build "$PROJECT" -c "$CONFIGURATION" -f net10.0-ios \
   -p:MobileTargetFramework=net10.0-ios -p:RuntimeIdentifier="$RUNTIME" \
-  -p:PublishAot=false -p:PublishTrimmed=false -p:MtouchUseInterpreter=true \
-  -p:MtouchUseLlvm=false --nologo
+  -p:MtouchUseInterpreter=true -p:MtouchUseLlvm=false --nologo
 
 APP="$(find "$ROOT/Bin/MobileSmoke/net10.0-ios/$RUNTIME" -maxdepth 3 -name "*.app" -print -quit 2>/dev/null || true)"
 if [ -z "$APP" ]; then

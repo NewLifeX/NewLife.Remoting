@@ -120,7 +120,7 @@ jobs:
             os: windows-11-arm
             framework: net10.0
             dotnet: 10.x
-            filter: '--filter "Requires!=Sqlite"'
+            filter: 'Requires!=Sqlite'
             experimental: true
           # ============ macOS Apple Silicon（观察期） ============
           # System.Data.SQLite 无 osx-arm64 构建，跳过标有 Requires=Sqlite 的 RPC 链路用例
@@ -128,7 +128,7 @@ jobs:
             os: macos-latest
             framework: net10.0
             dotnet: 10.x
-            filter: '--filter "Requires!=Sqlite"'
+            filter: 'Requires!=Sqlite'
             experimental: true
           # ============ macOS Intel（观察期） ============
           - name: osx-x64-net10.0
@@ -153,7 +153,12 @@ jobs:
     - name: Test (XUnitTest)
       # blame-hang：用例挂起时超时转储，便于事后定位（正常单 job 约 1 分钟，远小于 15 分钟阈值）；
       # dump-type 取值 full/mini/none 区分大小写，写 Mini 会让 dotnet test 直接报参数错误、整个 job 秒退
-      run: dotnet test XUnitTest/XUnitTest.csproj -c Release -f ${{ matrix.framework }} --blame-hang-timeout 15m --blame-hang-dump-type mini ${{ matrix.filter }} --logger "trx;LogFileName=XUnitTest-${{ matrix.name }}.trx" --results-directory TestResults
+      # 仅无 SQLite 能力的矩阵行使用 Requires!=Sqlite，无过滤行保持空以运行同一 TFM 的全部测试。
+      run: >
+        dotnet test XUnitTest/XUnitTest.csproj -c Release -f ${{ matrix.framework }}
+        --blame-hang-timeout 15m --blame-hang-dump-type mini
+        ${{ matrix.filter && '--filter "Requires!=Sqlite"' }}
+        --logger "trx;LogFileName=XUnitTest-${{ matrix.name }}.trx" --results-directory TestResults
     - name: Upload Test Results
       if: always()
       uses: actions/upload-artifact@v7
@@ -236,7 +241,7 @@ jobs:
           # System.Data.SQLite 无 linux-musl-arm64 构建，跳过标有 Requires=Sqlite 的 RPC 链路用例
           - arch: arm64
             os: ubuntu-24.04-arm
-            filter: '--filter "Requires!=Sqlite"'
+            filter: 'Requires!=Sqlite'
 
     steps:
     - uses: actions/checkout@v7
@@ -248,14 +253,14 @@ jobs:
         cache-dependency-path: '**/*.csproj'
     - name: Test (alpine, net10.0)
       run: |
-        docker run --rm -v "$PWD:/src" -v "$HOME/.nuget/packages:/nuget-packages" -e NUGET_PACKAGES=/nuget-packages -w /src alpine:3.20 sh -c '
+        docker run --rm -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -v "$PWD:/src" -w /src alpine:3.20 sh -c '
           set -e
           apk add --no-cache bash curl icu-libs krb5-libs libgcc libstdc++ tzdata >/dev/null
           curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
           bash /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/share/dotnet >/dev/null
           ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet
-          export DOTNET_CLI_TELEMETRY_OPTOUT=1
-          dotnet test XUnitTest/XUnitTest.csproj -f net10.0 -c Release --nologo ${{ matrix.filter }}
+          dotnet --version
+          dotnet test XUnitTest/XUnitTest.csproj -f net10.0 -c Release --nologo ${{ matrix.filter && '--filter "Requires!=Sqlite"' }}
         '
 
   # 龙芯 LA64（linux-loongarch64）：无官方 runner / runtime pack / NativeAOT，QEMU 用户态仿真执行（观察期）。
@@ -290,7 +295,7 @@ jobs:
         for i in 1 2 3; do
           echo "=== restore attempt $i ==="
           docker run --rm --platform linux/loong64 -v "$PWD:/src" -v "$PWD/.qemu/nuget:/nuget" -w /src la64-dotnet:10.0.113 \
-            bash -c 'dotnet nuget add source https://lnuget.loongnix.cn/v3/index.json -n loongnuget --allow-insecure-connections || true; dotnet --info; timeout -k 60s 30m dotnet restore XUnitTest/XUnitTest.csproj -p:TargetFramework=net10.0 --disable-parallel' && exit 0
+            bash -c 'dotnet nuget add source https://lnuget.loongnix.cn/v3/index.json -n loongnuget --allow-insecure-connections || true; dotnet --info; timeout -k 60s 30m dotnet restore XUnitTest/XUnitTest.csproj -p:TargetFramework=net10.0 --disable-parallel && timeout -k 60s 40m dotnet build NewLife.Remoting.SourceGenerator/NewLife.Remoting.SourceGenerator.csproj -f netstandard2.0 -c Release --nologo' && exit 0
           echo "restore attempt $i failed"
         done
         exit 1

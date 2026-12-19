@@ -29,10 +29,9 @@
   <PropertyGroup Condition="$(TargetFramework.Contains('-ios'))">
     <SupportedOSPlatformVersion>13.0</SupportedOSPlatformVersion>
     <MtouchLink>None</MtouchLink>
-    <PublishAot>false</PublishAot>
-    <PublishTrimmed>false</PublishTrimmed>
     <MtouchUseLlvm>false</MtouchUseLlvm>
     <MtouchUseInterpreter>true</MtouchUseInterpreter>
+    <UseInterpreter>true</UseInterpreter>
   </PropertyGroup>
 
   <ItemGroup>

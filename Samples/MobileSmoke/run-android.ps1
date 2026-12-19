@@ -13,9 +13,9 @@ New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
 
 # 项目是 android+ios 双目标，必须把目标框架收窄到单一平台；
 # 否则在 Linux/macOS 上只跑一端时，还原期仍会解析另一平台的 workload，缺失时直接 NETSDK1178。
-# 模拟器冒烟在 Mono 上运行，关闭 AOT/R8 与体积优化；保留调试符号，并使用完整嵌入的程序集与运行时。
+# 模拟器冒烟在 Mono 上运行，关闭 AOT/R8 与体积优化，使用完整嵌入的程序集并保留调试符号。
 dotnet build $project -c $Configuration -f net10.0-android -p:MobileTargetFramework=net10.0-android `
-    -p:AndroidUseSharedRuntime=true -p:AndroidUseFastDeployment=false -p:EmbedAssembliesIntoApk=true `
+    -p:EmbedAssembliesIntoApk=true `
     -p:PublishAot=false -p:RunAOTCompilation=false -p:PublishTrimmed=false -p:AndroidEnableProfiledAot=false `
     -p:AndroidLinkTool= -p:AndroidPackageFormat=apk -p:AndroidIncludeDebugSymbols=true --nologo
 if ($LASTEXITCODE -ne 0) { throw "Android build failed" }
@@ -31,7 +31,7 @@ if (-not $apk) {
 if (-not $apk) { throw "APK not found" }
 $apk | Select-Object FullName,Length,LastWriteTime | Out-Host
 # 保留安装包构建信息，便于核对安装 APK 的签名与调试属性。
-& apksigner verify --print-certs $apk.FullName *> (Join-Path $artifacts "android-signature.txt")
+& "$env:ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs $apk.FullName *> (Join-Path $artifacts "android-signature.txt")
 adb install -r $apk.FullName | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "adb install failed: $($apk.Name)" }
 adb shell pm path $package | Out-Host
