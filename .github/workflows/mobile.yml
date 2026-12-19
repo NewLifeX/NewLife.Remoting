@@ -67,14 +67,17 @@ jobs:
     - name: Setup dotNET
       uses: actions/setup-dotnet@v6
       with:
-        # 与 macos-26 的 Xcode 26.6 配套的正式 workload set 使用 10.0.300 通道。
+        # macos-26 预装了其他 SDK 的 workload；使用独立目录，避免测试 job 修改镜像或混用两套清单。
         dotnet-version: 10.0.302
+        install-dir: ${{ runner.temp }}/dotnet-ios
     - name: Show Xcode
       run: xcodebuild -version
     - name: Install iOS workload
+      env:
+        DOTNET_ROOT: ${{ runner.temp }}/dotnet-ios
       run: |
-        dotnet workload install ios --version 10.0.302.1
-        dotnet workload list
+        "$DOTNET_ROOT/dotnet" workload install ios --version 10.0.302.1
+        "$DOTNET_ROOT/dotnet" workload list
     - name: Run iOS smoke
       run: bash ./Samples/MobileSmoke/run-ios.sh
     - name: Upload iOS artifacts

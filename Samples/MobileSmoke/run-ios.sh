@@ -12,6 +12,9 @@ else
   DEFAULT_RUNTIME="iossimulator-x64"
 fi
 RUNTIME="${RUNTIME:-$DEFAULT_RUNTIME}"
+DOTNET_ROOT="${DOTNET_ROOT:-${HOME}/.dotnet}"
+export DOTNET_ROOT
+PATH="$DOTNET_ROOT:$PATH"
 
 BUNDLE_ID="com.newlife.smoke.remoting"
 TIMEOUT="${TIMEOUT:-180}"
