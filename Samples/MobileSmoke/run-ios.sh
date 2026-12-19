@@ -12,10 +12,10 @@ else
   DEFAULT_RUNTIME="iossimulator-x64"
 fi
 RUNTIME="${RUNTIME:-$DEFAULT_RUNTIME}"
-# 构建和运行使用同一个 iOS workload 所在目录，不混用宿主预装的其他 SDK。
-DOTNET_ROOT="${DOTNET_ROOT:-${HOME}/.dotnet}"
-export DOTNET_ROOT
-PATH="$DOTNET_ROOT:$PATH"
+# 模拟器启动继承该环境；不切换目标外层的 SDK，构建按 global.json 使用 iOS workload。
+if [ -z "${DOTNET_ROOT:-}" ]; then
+  export DOTNET_ROOT="$HOME/.dotnet"
+fi
 
 BUNDLE_ID="com.newlife.smoke.remoting"
 TIMEOUT="${TIMEOUT:-180}"
