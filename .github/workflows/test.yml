@@ -257,9 +257,11 @@ jobs:
           set -e
           apk add --no-cache bash curl icu-libs krb5-libs libgcc libstdc++ tzdata >/dev/null
           curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
-          bash /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/share/dotnet >/dev/null
+          # SDK 负责目标评估和 MSBuild；测试进程仍运行 net10.0 的测试资产。
+          # 用 11.x SDK 的 NuGet 还原保留同解决方案的 net11.0 目标，不触发 NETSDK1045。
+          bash /tmp/dotnet-install.sh --channel 11.0 --install-dir /usr/share/dotnet >/dev/null
           ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet
-          dotnet --version
+          dotnet --info
           dotnet test XUnitTest/XUnitTest.csproj -f net10.0 -c Release --nologo ${{ matrix.filter && '--filter "Requires!=Sqlite"' }}
         '
 
