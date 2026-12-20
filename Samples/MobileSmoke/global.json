@@ -2,6 +2,8 @@
   "sdk": {
     "version": "10.0.302",
     "rollForward": "latestPatch",
-    "paths": ["$host$"]
+    "allowPrerelease": false,
+    "paths": ["$host$"],
+    "errorMessage": "Run setup in .github/workflows/mobile.yml with both independent .NET work areas."
   }
 }
