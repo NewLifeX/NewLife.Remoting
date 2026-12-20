@@ -76,7 +76,7 @@ jobs:
     - name: Show Xcode
       run: xcodebuild -version
     - name: Install iOS workload
-      run: dotnet workload install ios --version 10.0.302.1 --skip-manifest-update --disable-parallel
+      run: dotnet workload install ios --version 10.0.302.1 --disable-parallel
     - name: Run iOS smoke
       run: bash ./Samples/MobileSmoke/run-ios.sh
     - name: Upload iOS artifacts
