@@ -27,7 +27,6 @@ public sealed class ZeroRpcServerFixture : IAsyncLifetime
     private ApiServer _server = null!;
     private String _tempDir = null!;
     private String _origDataPath = null!;
-    private String _origCurrentDir = null!;
     #endregion
 
     #region 初始化与清理
@@ -35,16 +34,13 @@ public sealed class ZeroRpcServerFixture : IAsyncLifetime
     {
         XTrace.UseConsole();
 
-        // 独立临时目录，测试互不干扰
+        // 独立临时目录，测试互不干扰；不切换进程工作目录，避免并行 Kestrel 宿主取内容根时指向已删除的夹具目录。
         _tempDir = Path.Combine(Path.GetTempPath(), "ZeroRpcTest_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_tempDir);
 
         // 重定向 XCode 数据目录到临时目录，避免污染工作目录
         _origDataPath = NewLife.Setting.Current.DataPath;
         NewLife.Setting.Current.DataPath = _tempDir;
-
-        _origCurrentDir = Environment.CurrentDirectory;
-        Environment.CurrentDirectory = _tempDir;
 
         // 初始化所有 XCode 实体表（自动建表）
         EntityFactory.InitAll();
@@ -90,11 +86,9 @@ public sealed class ZeroRpcServerFixture : IAsyncLifetime
     {
         _server.TryDispose();
 
-        // 恢复工作目录
-        if (!_origCurrentDir.IsNullOrEmpty()) Environment.CurrentDirectory = _origCurrentDir;
         if (!_origDataPath.IsNullOrEmpty()) NewLife.Setting.Current.DataPath = _origDataPath;
 
-        // 删除临时目录
+        // 释放测试数据库和配置，不占用进程工作目录。
         if (Directory.Exists(_tempDir))
         {
             try { Directory.Delete(_tempDir, true); }

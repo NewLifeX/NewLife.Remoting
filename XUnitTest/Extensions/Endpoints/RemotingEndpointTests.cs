@@ -68,7 +68,7 @@ public class RemotingEndpointTests : IAsyncLifetime
         _deviceService.Setup(e => e.Upgrade(It.IsAny<DeviceContext>(), It.IsAny<String?>()))
             .Returns(new UpgradeInfo { Version = "1.0.0", Source = "/file/update.zip" });
 
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production", ContentRootPath = AppContext.BaseDirectory });
         builder.WebHost.UseUrls($"http://127.0.0.1:{_port}");
         builder.Logging.ClearProviders();
 

@@ -38,6 +38,7 @@ internal static class TestPort
     private static Int32 _cursor = -1;
 
     /// <summary>占用一个跨进程独占的分片</summary>
+    /// <remarks>锁放在不随夹具清理的目录，避免已打开文件因临时目录被删除而在系统临时目录指向另一对象。</remarks>
     /// <remarks>
     /// 仅按进程号取模会出现两个测试进程落在同一分片的情况（进程号相差分片数的整数倍），
     /// 此时两边探测到同一批“空闲”端口再同时绑定，后绑定者启动失败。
@@ -46,7 +47,8 @@ internal static class TestPort
     /// <returns>分片序号及持有到进程退出的分片锁</returns>
     private static (Int32 Shard, FileStream? Lock) AcquireSlot()
     {
-        var dir = Path.GetTempPath();
+        var dir = Path.Combine(Path.GetTempPath(), "NewLife.Remoting.TestPort.Locks");
+        Directory.CreateDirectory(dir);
         var first = (Int32)(Environment.ProcessId % ShardCount);
 
         for (var i = 0; i < ShardCount; i++)
