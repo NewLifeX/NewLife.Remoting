@@ -77,7 +77,7 @@ jobs:
     - name: Install iOS workload
       run: |
         dotnet --version
-        dotnet workload install ios --version 10.0.302.1 --skip-manifest-update
+        dotnet workload install ios --version 10.0.302.1 --disable-parallel
         dotnet workload list
     - name: Run iOS smoke
       env:
