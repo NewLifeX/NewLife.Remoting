@@ -78,10 +78,10 @@ jobs:
       env:
         DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet-sdk10
       run: |
-        dotnet-install-sh="$(mktemp)"
-        trap 'rm -f "$dotnet-install-sh"' EXIT
-        curl -fsSL --max-time 60 https://builds.dotnet.microsoft.com/dotnet/scripts/v1/dotnet-install.sh --output "$dotnet-install-sh"
-        bash "$dotnet-install-sh" --version 10.0.302 --skip-non-versioned-files --install-dir "$DOTNET_INSTALL_DIR"
+        install_script="$(mktemp)"
+        trap 'rm -f "$install_script"' EXIT
+        curl -fsSL --max-time 60 https://builds.dotnet.microsoft.com/dotnet/scripts/v1/dotnet-install.sh --output "$install_script"
+        bash "$install_script" --version 10.0.302 --skip-non-versioned-files --install-dir "$DOTNET_INSTALL_DIR"
         export DOTNET_ROOT="$DOTNET_INSTALL_DIR"
         export PATH="$DOTNET_INSTALL_DIR:$PATH"
         "$DOTNET_INSTALL_DIR/dotnet" --info
