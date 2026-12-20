@@ -67,18 +67,24 @@ jobs:
     - name: Setup dotNET
       uses: actions/setup-dotnet@v6
       env:
-        DOTNET_INSTALL_DIR: ${{ runner.temp }}/ios-sdk
+        DOTNET_ROOT: /Users/runner/.dotnet
+        PATH: /Users/runner/.dotnet:${{ runner.temp }}/ios-sdk:$PATH
       with:
-        dotnet-version: |
-          10.0.302
-          11.0.x
+        dotnet-version: 11.0.101
+        cache: false
     - name: Show Xcode
       run: xcodebuild -version
     - name: Install iOS workload
       run: |
-        dotnet --version
-        dotnet workload install ios --version 10.0.302.1 --disable-parallel
-        dotnet workload list
+        iosSDK="$RUNNER_TEMP/ios-sdk"
+        installScript="$(mktemp)"
+        trap 'rm -f "$installScript"' EXIT
+        curl -fsSL --max-time 60 https://dot.net/v1/dotnet-install.sh --output "$installScript"
+        bash "$installScript" --version 10.0.302 --install-dir "$iosSDK"
+        DOTNET_ROOT="$iosSDK" "$iosSDK/dotnet" workload install ios --version 10.0.302.1 --skip-sign-check
+        DOTNET_ROOT="$iosSDK" "$iosSDK/dotnet" workload list
+        echo "IOS_SDK=$iosSDK" >> "$GITHUB_ENV"
+        echo "$iosSDK" >> "$GITHUB_PATH"
     - name: Run iOS smoke
       env:
         DOTNET_ROOT: ${{ runner.temp }}/ios-sdk
