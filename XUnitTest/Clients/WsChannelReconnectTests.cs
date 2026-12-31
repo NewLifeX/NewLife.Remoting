@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NewLife;
@@ -54,6 +56,64 @@ public class WsChannelReconnectTests
         }
     }
 
+    /// <summary>记录每次 WebSocket 握手携带的 Authorization 头</summary>
+    private class CaptureAuthorizationHandler : WebSocketHandler
+    {
+        /// <summary>已接受的连接对应的 Authorization 头</summary>
+        public ConcurrentQueue<String> Authorizations { get; } = new();
+
+        public override Task ProcessRequestAsync(IHttpContext context)
+        {
+            Authorizations.Enqueue(context.Request.Headers["Authorization"] + "");
+
+            return base.ProcessRequestAsync(context);
+        }
+    }
+
+    private static async Task AssertReconnectOnTokenRefresh(Func<TestClientBase, WsChannel> createChannel)
+    {
+        var server = new HttpServer { Port = 0, ReuseAddress = true };
+        var handler = new CaptureAuthorizationHandler();
+        server.Map("/Device/Notify", handler);
+        server.Map("/ping", () => new { value = "ok" });
+        server.Start();
+
+        try
+        {
+            using var client = new TestClientBase();
+            using var http = new ApiHttpClient($"http://127.0.0.1:{server.Port}");
+            http.Token = "token-1";
+
+            await http.GetAsync<Object>("/ping");
+            Assert.NotNull(http.Current);
+
+            using var channel = createChannel(client);
+            await channel.ValidWebSocket(http);
+            Assert.True(channel.Active);
+            var sw = Stopwatch.StartNew();
+            while (handler.Authorizations.Count < 1 && sw.ElapsedMilliseconds < 2_000) await Task.Delay(20);
+            Assert.Equal("Bearer token-1", handler.Authorizations.Last());
+
+            // 同一令牌再次维护连接：不重连
+            await channel.ValidWebSocket(http);
+            Assert.True(channel.Active);
+            Assert.Single(handler.Authorizations);
+
+            // 模拟心跳拿到新令牌：下一次连接维护立即用新令牌重连
+            http.Token = "token-2";
+            await channel.ValidWebSocket(http);
+            Assert.True(channel.Active);
+            sw.Restart();
+            while (handler.Authorizations.Count < 2 && sw.ElapsedMilliseconds < 2_000) await Task.Delay(20);
+            Assert.Equal(2, handler.Authorizations.Count);
+            Assert.Equal("Bearer token-2", handler.Authorizations.Last());
+        }
+        finally
+        {
+            server.TryDispose();
+        }
+    }
+
     [Fact]
     [DisplayName("WsChannel_对端关闭会话后_下一次心跳新建连接")]
     public async Task ReconnectAfterRemoteClose()
@@ -93,4 +153,12 @@ public class WsChannelReconnectTests
             server.TryDispose();
         }
     }
+
+    [Fact(DisplayName = "WsChannel_心跳令牌更新后_立即用新令牌重连")]
+    public Task ReconnectAfterTokenChanged() => AssertReconnectOnTokenRefresh(client => new WsChannel(client));
+
+#if NETCOREAPP
+    [Fact(DisplayName = "WsChannelCore_心跳令牌更新后_立即用新令牌重连")]
+    public Task CoreReconnectAfterTokenChanged() => AssertReconnectOnTokenRefresh(client => new WsChannelCore(client));
+#endif
 }

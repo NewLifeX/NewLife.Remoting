@@ -34,6 +34,9 @@ class WsChannel(ClientBase client) : DisposeBase
     /// <summary>最后一次发送 Ping 的时间戳（TickCount64）。用于无 Pong 响应时的超时兜底</summary>
     protected Int64 _lastPingTime;
 
+    /// <summary>当前连接握手时使用的令牌，用于心跳续期后检测令牌变化并重连</summary>
+    protected String? _token;
+
     /// <summary>销毁资源</summary>
     /// <param name="disposing">是否释放托管资源</param>
     protected override void Dispose(Boolean disposing)
@@ -65,6 +68,14 @@ class WsChannel(ClientBase client) : DisposeBase
 
         if (token.IsNullOrEmpty()) return;
 
+        // 心跳续期拿到新令牌后，已有连接仍携带旧握手令牌；主动断开并在下方用新令牌重建
+        if (IsOpen && !String.Equals(_token, token, StringComparison.Ordinal))
+        {
+            _client.WriteLog("WebSocket token changed, reconnecting");
+            DisposeOldSocket();
+            _source?.Cancel();
+        }
+
         if (IsOpen)
         {
             try
@@ -85,6 +96,7 @@ class WsChannel(ClientBase client) : DisposeBase
 
                 _websocket.TryDispose();
                 _websocket = null;
+                _token = null;
             }
         }
 
@@ -99,6 +111,7 @@ class WsChannel(ClientBase client) : DisposeBase
 
             _websocket.TryDispose();
             _websocket = null;
+            _token = null;
         }
 
         if (!IsOpen)
@@ -123,6 +136,7 @@ class WsChannel(ClientBase client) : DisposeBase
             }
 
             _websocket = ws;
+            _token = token;
 
             // 新连接重置Pong计时，避免旧连接的残留时间导致误判心跳超时
             _lastPongTime = 0;
@@ -153,6 +167,7 @@ class WsChannel(ClientBase client) : DisposeBase
             old.TryDispose();
         }
         _websocket = null;
+        _token = null;
     }
 
     /// <summary>消息接收循环</summary>
@@ -300,5 +315,6 @@ class WsChannel(ClientBase client) : DisposeBase
         _source.TryDispose();
         _source = null;
         _websocket = null;
+        _token = null;
     }
 }

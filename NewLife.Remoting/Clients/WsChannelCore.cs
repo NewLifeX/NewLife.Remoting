@@ -60,6 +60,15 @@ class WsChannelCore(ClientBase client) : WsChannel(client)
 
         if (token.IsNullOrEmpty()) return;
 
+        // 心跳续期拿到新令牌后，已有连接仍携带旧握手令牌；主动断开并在下方用新令牌重建
+        if (_websocket != null && _websocket.State == WebSocketState.Open && !String.Equals(_token, token, StringComparison.Ordinal))
+        {
+            _client.WriteLog("WebSocket token changed, reconnecting");
+            _websocket.TryDispose();
+            _websocket = null;
+            _source?.Cancel();
+        }
+
         if (_websocket != null && _websocket.State == WebSocketState.Open)
         {
             try
@@ -81,6 +90,7 @@ class WsChannelCore(ClientBase client) : WsChannel(client)
 
                 _websocket.TryDispose();
                 _websocket = null;
+                _token = null;
             }
         }
 
@@ -95,6 +105,7 @@ class WsChannelCore(ClientBase client) : WsChannel(client)
 
             _websocket.TryDispose();
             _websocket = null;
+            _token = null;
         }
 
         if (_websocket == null || _websocket.State != WebSocketState.Open)
@@ -118,6 +129,7 @@ class WsChannelCore(ClientBase client) : WsChannel(client)
             await ws.ConnectAsync(uri, cts.Token).ConfigureAwait(false);
 
             _websocket = ws;
+            _token = token;
 
             // 新连接重置Pong计时，避免旧连接的残留时间导致误判心跳超时
             _lastPongTime = 0;
@@ -289,6 +301,7 @@ class WsChannelCore(ClientBase client) : WsChannel(client)
         _source = null;
         _websocket.TryDispose();
         _websocket = null;
+        _token = null;
     }
 }
 #endif
