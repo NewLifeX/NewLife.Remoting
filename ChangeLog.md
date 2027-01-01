@@ -1,5 +1,36 @@
 # 新生命远程通信库（NewLife.Remoting）变更日志
 
+## v4.2.2027.0101 (2027-01-01)
+
+> 本版本以 AOT 诊断与客户端可观测性为主，公共 API 向后兼容；两个发布包的 VersionPrefix 升至 4.2。
+
+### 源生成器与 AOT 诊断
+- **编译期诊断**：源生成器新增 NLREM0001~NLREM0004，针对运行期类型注册、非字面量方法名、`InvokeAsync<Object>` 复杂载荷与自定义值类型流式元素给出 Info/Warning 提示，默认不阻断构建
+- **运行期诊断开关**：`ApiHost.AotDiagnostic` 开启后，服务启动阶段输出动态代码可用性、动作调用委托命中率与流式泵数量，并对 AOT 下可能回退反射的动作输出告警；新增 `ApiActionTable.StreamPumpCount` 统计属性
+- **SQLite 裁剪根自动注入**：Extensions 新增 buildTransitive 目标，应用引用 Microsoft.Data.Sqlite 且启用 PublishAot/PublishTrimmed 时自动追加四项 SQLite 裁剪根，已声明项自动去重，可通过 `NewLifeRemotingAutoSqliteTrimmer=false` 关闭
+
+### 客户端
+- **HTTP 原始日志**：ClientBase 新增带 `ApiContext` 的 `InvokeAsync`/`OnInvokeAsync` 重载，调试级别下直接记录实际请求与响应原文（二进制仅显示字节数），不再为日志重复序列化对象；HTTP 请求同时透传 Tracer
+
+### Bug 修复
+- **[fix]** WebSocket 令牌续期或刷新后立即断开旧连接并用新令牌重连，不再等待旧连接自然断开
+- **[fix]** 补齐 AOT 诊断日志的 31 种语言译文
+
+### 测试与质量
+- **测试稳定性**：隔离共享工作目录与端口回收竞态；WebSocket 重连用例改由信号控制服务端关闭，消除并行负载下的时序竞态
+- **AOT 冒烟**：新增自定义值类型流、运行期类型注册与 AotDiagnostic 等场景，核心冒烟扩展至 26 项并同步 AOT 兼容性文档
+- **CI**：修复 iOS 移动冒烟工具链、Alpine 测试宿主与 .NET 10 CI 兼容问题，增强端口分配探针
+
+### 依赖更新
+- **NewLife.Core**：升级至 12.2.2027.101（最新正式版）；NewLife.XCode 12.4.2026.1201、NewLife.IoT 3.2.2026.1024、NewLife.UnitTest 1.2.2026.1201 已核对为最新正式版，保持不变
+- **样例与测试**：NewLife.Cube.Core 升级至 6.17.2026.1202，NewLife.Redis 至 7.0.2026.1201，NewLife.MQTT 至 4.1.2026.1201，NewLife.Stardust/Stardust.Extensions 至 3.11.2026.1201，Microsoft.Data.Sqlite 与 System.Speech 至 11.0.1
+- **构建与测试工具**：Microsoft.SourceLink.GitHub 升级至 11.0.101，Microsoft.NET.Test.Sdk 至 18.13.0，xunit.runner.visualstudio 至 4.0.2，Microsoft.Extensions.DependencyInjection 至 11.0.1（net8.0 目标使用 10.0.16），Microsoft.AspNetCore.Mvc.Testing 至 10.0.16（net10.0 可用的最新正式版），测试工程 Microsoft.CodeAnalysis.CSharp 至 5.13.0；源生成器保留 4.8.0，以兼容 SDK 8/10/11 编译器，避免 CS9057 导致分析器无法加载
+
+### 文档
+- README 扩充至 20 种语言并同步生态版图与 NuGet 包说明
+
+---
+
 ## v4.1.2026.1201 (2026-12-01)
 
 > 本版本以安全加固与通信稳定性为主，公共 API 保持兼容；部分安全默认值收紧，依赖旧行为的宿主需按「行为变更与兼容性」显式开启对应开关。
