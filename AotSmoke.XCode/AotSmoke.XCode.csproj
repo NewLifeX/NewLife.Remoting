@@ -18,7 +18,7 @@
   <ItemGroup>
     <PackageReference Include="NewLife.XCode" Version="12.4.2026.1201" />
     <!-- SQLite 驱动的 AOT 路线：Microsoft.Data.Sqlite（SQLitePCLRaw 原生库）；System.Data.SQLite 为混合编译，不支持 NativeAOT -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
   </ItemGroup>
   <!-- 静态引用驱动裁剪根：配合 XCode 驱动加载器的“程序集限定名”降级路径，在 AOT 下无需动态加载即可命中驱动。
        消费 Extensions 的 NuGet 包时这些根由 buildTransitive/NewLife.Remoting.Extensions.targets 自动注入；
