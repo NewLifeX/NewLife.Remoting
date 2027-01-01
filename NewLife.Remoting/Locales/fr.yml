@@ -138,3 +138,4 @@
 "AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Appels résolus {0}/{1} (délégués fortement typés générés à partir du code source)"
 "AOT diagnostic: stream pumps registered={0}": "Pompes de flux enregistrées={0}"
 "AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "{0} action(s) sans appelant généré à partir du code source utilisent la réflexion, qui peut échouer avec NativeAOT ; enregistrez les contrôleurs avec Register<TService>()"
+"WebSocket token changed, reconnecting": "Jeton WebSocket modifié, reconnexion en cours"

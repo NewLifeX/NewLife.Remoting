@@ -138,3 +138,4 @@
 "AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Влучання виклику {0}/{1} (сильно типізовані делегати, згенеровані з вихідного коду)"
 "AOT diagnostic: stream pumps registered={0}": "Зареєстровані потокові перекачувачі={0}"
 "AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "Дій без згенерованого виклику: {0}; вони використовують відображення, яке може не працювати з NativeAOT. Зареєструйте контролери через Register<TService>()"
+"WebSocket token changed, reconnecting": "Токен WebSocket змінено, повторне підключення"

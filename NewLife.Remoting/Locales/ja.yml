@@ -138,3 +138,4 @@
 "AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "呼び出し委譲の一致数 {0}/{1}（ソース生成の強型付きデリゲート）"
 "AOT diagnostic: stream pumps registered={0}": "登録済みストリームポンプ={0}"
 "AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "ソース生成の呼び出し委譲を持たないアクションが{0}件あり、リフレクションへフォールバックするため NativeAOT で失敗する可能性があります。Register<TService>() でコントローラーを登録してください"
+"WebSocket token changed, reconnecting": "WebSocket トークンが変更されました。再接続します"

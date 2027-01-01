@@ -138,3 +138,4 @@
 "AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Invoker-trafik {0}/{1} (kildegenererede, stærkt typede delegater)"
 "AOT diagnostic: stream pumps registered={0}": "Registrerede strømpumper={0}"
 "AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "Handlinger uden en kildegenereret invoker: {0}; de falder tilbage til refleksion, som kan fejle under NativeAOT. Registrer controllere med Register<TService>()"
+"WebSocket token changed, reconnecting": "WebSocket-token ændret, genopretter forbindelsen"

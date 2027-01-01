@@ -138,3 +138,4 @@
 "AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Hívótalálatok {0}/{1} (forrásból generált, erősen beágyazott típusú delegáltak)"
 "AOT diagnostic: stream pumps registered={0}": "Regisztrált folyamszivattyúk={0}"
 "AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "Forrásból generált hívó nélküli műveletek száma: {0}. Ezek tükrözést használnak, amely NativeAOT alatt meghiúsulhat; regisztrálja a vezérlőket a Register<TService>() módszerrel"
+"WebSocket token changed, reconnecting": "A WebSocket token megváltozott, újracsatlakozás"

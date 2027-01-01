@@ -138,3 +138,4 @@
 "AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "Anropsträffar {0}/{1} (källgenererade starkt typade ombud)"
 "AOT diagnostic: stream pumps registered={0}": "Registrerade strömpumpar={0}"
 "AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "Åtgärder utan en källgenererad anropare: {0}; de använder reflektion, som kan misslyckas under NativeAOT. Registrera kontroller via Register<TService>()"
+"WebSocket token changed, reconnecting": "WebSocket-token ändrad, återansluter"

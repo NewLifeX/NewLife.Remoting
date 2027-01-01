@@ -138,3 +138,4 @@
 "AOT diagnostic: invoker hit {0}/{1} (source-generated strong-typed delegates)": "إصابات المستدعي {0}/{1} (مفوضات متزامنة قوية النوع مولدة بواسطة المصدر)"
 "AOT diagnostic: stream pumps registered={0}": "مضخات التدفق المسجلة={0}"
 "AOT diagnostic: {0} action(s) without a source-generated invoker fall back to reflection, which may fail under NativeAOT; register controllers via Register<TService>()": "يوجد {0} إجراءاً بدون مستدع مولد بواسطة المصدر، مما يؤدي إلى الرجوع إلى الاستدعاء الانعكاسي وقد يفشل تحت NativeAOT؛ سجّل وحدات التحكم عبر Register<TService>()"
+"WebSocket token changed, reconnecting": "تم تغيير رمز WebSocket، جارٍ إعادة الاتصال"
