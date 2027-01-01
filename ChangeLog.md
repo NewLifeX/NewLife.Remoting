@@ -22,8 +22,8 @@
 - **CI**：修复 iOS 移动冒烟工具链、Alpine 测试宿主与 .NET 10 CI 兼容问题，增强端口分配探针
 
 ### 依赖更新
-- **NewLife.Core**：升级至 12.2.2027.101（最新正式版）；NewLife.XCode 12.4.2026.1201、NewLife.IoT 3.2.2026.1024、NewLife.UnitTest 1.2.2026.1201 已核对为最新正式版，保持不变
-- **样例与测试**：NewLife.Cube.Core 升级至 6.17.2026.1202，NewLife.Redis 至 7.0.2026.1201，NewLife.MQTT 至 4.1.2026.1201，NewLife.Stardust/Stardust.Extensions 至 3.11.2026.1201，Microsoft.Data.Sqlite 与 System.Speech 至 11.0.1
+- **NewLife.Core**：升级至 12.2.2027.101（最新正式版）；NewLife.XCode 升级至 12.5.2027.101（最新正式版）；NewLife.IoT 3.2.2026.1024、NewLife.UnitTest 1.2.2026.1201 已核对为最新正式版，保持不变
+- **样例与测试**：NewLife.Cube.Core 6.17.2026.1202 已核对为最新正式版；NewLife.Redis 升级至 7.0.2027.101，NewLife.MQTT 升级至 4.2.2027.101，NewLife.Stardust/Stardust.Extensions 3.11.2026.1201 已核对为最新正式版；Microsoft.Data.Sqlite 与 System.Speech 至 11.0.1
 - **构建与测试工具**：Microsoft.SourceLink.GitHub 升级至 11.0.101，Microsoft.NET.Test.Sdk 至 18.13.0，xunit.runner.visualstudio 至 4.0.2，Microsoft.Extensions.DependencyInjection 至 11.0.1（net8.0 目标使用 10.0.16），Microsoft.AspNetCore.Mvc.Testing 至 10.0.16（net10.0 可用的最新正式版），测试工程 Microsoft.CodeAnalysis.CSharp 至 5.13.0；源生成器保留 4.8.0，以兼容 SDK 8/10/11 编译器，避免 CS9057 导致分析器无法加载
 
 ### 文档

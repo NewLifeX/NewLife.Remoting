@@ -35,7 +35,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>新生命团队;X组件;NewLife;RPC;HTTP;WebSocket;SRMP;IoT;NativeAOT;AOT;$(AssemblyName)</PackageTags>
     <PackageDescription>Unified RPC, HTTP, WebSocket and SRMP communication for client-server and IoT applications. 提供 RPC、HTTP、WebSocket 与 SRMP 统一通信能力。</PackageDescription>
-    <PackageReleaseNotes>新增源生成器 AOT 诊断 NLREM0001~NLREM0004，编译期提示 AOT 下会静默降级的调用写法；新增 ApiHost.AotDiagnostic 运行期诊断开关与 ApiActionTable.StreamPumpCount 统计；ClientBase 支持 ApiContext 调用上下文，HTTP 调试日志直接输出原始请求与响应原文；修复 WebSocket 令牌续期或刷新后未立即用新令牌重连的问题；升级 NewLife.Core 至 12.2.2027.101 正式版，测试与样例依赖同步最新正式版</PackageReleaseNotes>
+    <PackageReleaseNotes>新增源生成器 AOT 诊断 NLREM0001~NLREM0004，编译期提示 AOT 下会静默降级的调用写法；新增 ApiHost.AotDiagnostic 运行期诊断开关与 ApiActionTable.StreamPumpCount 统计；ClientBase 支持 ApiContext 调用上下文，HTTP 调试日志直接输出原始请求与响应原文；修复 WebSocket 令牌续期或刷新后未立即用新令牌重连的问题；升级 NewLife.Core 至 12.2.2027.101 正式版，测试与样例依赖同步升级至 NewLife.XCode 12.5.2027.101、NewLife.Redis 7.0.2027.101、NewLife.MQTT 4.2.2027.101 最新正式版</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>

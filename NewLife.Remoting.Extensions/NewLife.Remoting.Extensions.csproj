@@ -41,7 +41,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>新生命团队;X组件;NewLife;RPC;HTTP;IoT;NativeAOT;AOT;$(AssemblyName)</PackageTags>
     <PackageDescription>Device access controllers, token services and session management extensions for NewLife.Remoting. 提供设备接入控制器、令牌服务与会话管理扩展。</PackageDescription>
-    <PackageReleaseNotes>引用 Microsoft.Data.Sqlite 且启用 PublishAot/PublishTrimmed 时自动注入 SQLite 裁剪根，避免 NativeAOT 下漏项与登录链路失效，支持去重与显式关闭；同步获得源生成器 AOT 诊断 NLREM0001~NLREM0004 与 ApiHost.AotDiagnostic 运行期诊断开关；修复 WebSocket 令牌更新后未立即重连的问题；升级 NewLife.Core 至 12.2.2027.101 正式版，NewLife.XCode 12.4.2026.1201 保持最新正式版</PackageReleaseNotes>
+    <PackageReleaseNotes>引用 Microsoft.Data.Sqlite 且启用 PublishAot/PublishTrimmed 时自动注入 SQLite 裁剪根，避免 NativeAOT 下漏项与登录链路失效，支持去重与显式关闭；同步获得源生成器 AOT 诊断 NLREM0001~NLREM0004 与 ApiHost.AotDiagnostic 运行期诊断开关；修复 WebSocket 令牌更新后未立即重连的问题；升级 NewLife.Core 至 12.2.2027.101、NewLife.XCode 至 12.5.2027.101 最新正式版</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
