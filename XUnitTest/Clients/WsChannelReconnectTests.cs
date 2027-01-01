@@ -35,20 +35,27 @@ public class WsChannelReconnectTests
         /// <summary>已接受的连接数</summary>
         public Int32 Connections;
 
+        /// <summary>通知首个连接可以关闭，避免依赖固定等待时间造成竞态</summary>
+        public TaskCompletionSource CloseSignal { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public override Task ProcessRequestAsync(IHttpContext context)
         {
-            Interlocked.Increment(ref Connections);
+            var count = Interlocked.Increment(ref Connections);
 
             var rs = base.ProcessRequestAsync(context);
 
-            // 握手响应写回后再发关闭帧，确保客户端先完成连接
+            // 握手响应写回后再发关闭帧，确保客户端先完成连接；仅关闭首个连接，后续重连保持可用
             var socket = context.WebSocket;
-            if (socket != null)
+            if (count == 1 && socket != null)
             {
                 _ = Task.Run(async () =>
                 {
-                    await Task.Delay(100).ConfigureAwait(false);
-                    try { socket.Close(1000, "server close"); } catch { }
+                    try
+                    {
+                        await CloseSignal.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                        socket.Close(1000, "server close");
+                    }
+                    catch { }
                 });
             }
 
@@ -137,6 +144,7 @@ public class WsChannelReconnectTests
             using var channel = new WsChannel(client);
             await channel.ValidWebSocket(http);
             Assert.True(channel.Active);
+            handler.CloseSignal.TrySetResult();
 
             // 接收循环应把对端关闭识别为断开。旧实现此状态仍算活动，且空转等待下一次心跳
             var sw = Stopwatch.StartNew();
