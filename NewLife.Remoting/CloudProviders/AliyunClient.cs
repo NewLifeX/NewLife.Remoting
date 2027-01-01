@@ -66,8 +66,9 @@ public class AliyunClient : ApiHttpClient
     /// <param name="action"></param>
     /// <param name="args"></param>
     /// <param name="returnType"></param>
+    /// <param name="context">调用上下文</param>
     /// <returns></returns>
-    protected override HttpRequestMessage BuildRequest(HttpMethod method, String action, Object? args, Type? returnType)
+    protected override HttpRequestMessage BuildRequest(HttpMethod method, String action, Object? args, Type? returnType, ApiContext? context)
     {
         Object? parameters = null;
         if (args != null)
@@ -79,7 +80,7 @@ public class AliyunClient : ApiHttpClient
             else
                 parameters = args.ToDictionary();
         }
-        var request = base.BuildRequest(method, action, parameters, returnType);
+        var request = base.BuildRequest(method, action, parameters, returnType, context);
         if (request.Headers.Host.IsNullOrEmpty())
             request.Headers.Host = Endpoint;
 

@@ -270,6 +270,7 @@ public abstract class ClientBase : DisposeBase, IApiClient, ICommandClient, IEve
         DefaultUserAgent = $"{_name}/v{_version}",
         Timeout = Timeout,
         Log = Log,
+        Tracer = Tracer,
     };
 
     /// <summary>创建RPC客户端</summary>
@@ -320,28 +321,53 @@ public abstract class ClientBase : DisposeBase, IApiClient, ICommandClient, IEve
     /// <param name="args">参数</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>调用结果</returns>
-    protected virtual async Task<TResult> OnInvokeAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(String action, Object? args, CancellationToken cancellationToken)
+    protected virtual Task<TResult> OnInvokeAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(String action, Object? args, CancellationToken cancellationToken)
+        => OnInvokeAsync<TResult>(action, args, null, cancellationToken);
+
+    /// <summary>异步调用。HTTP默认POST，自动识别GET</summary>
+    /// <param name="action">动作</param>
+    /// <param name="args">参数</param>
+    /// <param name="context">本次调用上下文</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>调用结果</returns>
+    protected virtual async Task<TResult> OnInvokeAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(String action, Object? args, ApiContext? context, CancellationToken cancellationToken)
     {
-        if (Log != null && Log.Level <= LogLevel.Debug) WriteLog("[{0}]=>{1}", action, args is IPacket or Byte[]? "" : args?.ToJson());
+        var debug = Log != null && Log.Level <= LogLevel.Debug;
 
         Init();
 
         // HTTP请求需要区分GET/POST
-        TResult? rs = default;
         if (_client is ApiHttpClient http)
         {
+            var ctx = context ?? (debug ? new ApiContext() : null);
             var method = HttpMethod.Post;
             if (args == null || args.GetType().IsBaseType() || action.StartsWithIgnoreCase("Get") || action.IndexOf("/get", StringComparison.OrdinalIgnoreCase) >= 0)
                 method = HttpMethod.Get;
 
-            rs = await http.InvokeAsync<TResult>(method, action, args, null, cancellationToken).ConfigureAwait(false);
+            var requestLog = AttachRequestLog(http, action, ctx);
+
+            try
+            {
+                var rs = await http.InvokeAsync<TResult>(method, action, args, ctx, cancellationToken).ConfigureAwait(false);
+                return rs!;
+            }
+            finally
+            {
+                if (requestLog != null) http.OnRequest -= requestLog;
+                if (debug && ctx?.StatusCode != null)
+                    WriteLog("[{0}]<={1}", action, FormatRawResponse(ctx));
+            }
         }
         else
-            rs = await _client.InvokeAsync<TResult>(action, args, cancellationToken).ConfigureAwait(false);
+        {
+            if (debug) WriteLog("[{0}]=>{1}", action, args is IPacket or Byte[]? "" : args?.ToJson());
 
-        if (Log != null && Log.Level <= LogLevel.Debug) WriteLog("[{0}]<={1}", action, rs is IPacket or Byte[]? "" : rs?.ToJson());
+            var rs = await _client.InvokeAsync<TResult>(action, args, cancellationToken).ConfigureAwait(false);
 
-        return rs!;
+            if (debug) WriteLog("[{0}]<={1}", action, rs is IPacket or Byte[]? "" : rs?.ToJson());
+
+            return rs!;
+        }
     }
 
     /// <summary>异步Get调用（仅用于HTTP）</summary>
@@ -353,8 +379,6 @@ public abstract class ClientBase : DisposeBase, IApiClient, ICommandClient, IEve
     /// <exception cref="NotSupportedException"></exception>
     protected virtual async Task<TResult> GetAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(String action, Object? args, CancellationToken cancellationToken = default)
     {
-        if (Log != null && Log.Level <= LogLevel.Debug) WriteLog("[{0}]=>{1}", action, args is IPacket or Byte[]? "" : args?.ToJson());
-
         Init();
 
         if (_client is not ApiHttpClient http) throw new NotSupportedException();
@@ -368,13 +392,13 @@ public abstract class ClientBase : DisposeBase, IApiClient, ICommandClient, IEve
             await Login(action, cancellationToken).ConfigureAwait(false);
         }
 
+        var debug = Log != null && Log.Level <= LogLevel.Debug;
+        var context = debug ? new ApiContext() : null;
+
         try
         {
             // GET请求
-            var rs = await http.InvokeAsync<TResult>(HttpMethod.Get, action, args, null, cancellationToken).ConfigureAwait(false);
-
-            if (Log != null && Log.Level <= LogLevel.Debug) WriteLog("[{0}]<={1}", action, rs is IPacket or Byte[]? "" : rs?.ToJson());
-
+            var rs = await InvokeGetAsync<TResult>(http, action, args, context, cancellationToken).ConfigureAwait(false);
             return rs!;
         }
         catch (Exception ex)
@@ -393,10 +417,7 @@ public abstract class ClientBase : DisposeBase, IApiClient, ICommandClient, IEve
                         await Login(action, cancellationToken).ConfigureAwait(false);
 
                         // 再次执行当前请求
-                        var rs = await http.InvokeAsync<TResult>(HttpMethod.Get, action, args, null, cancellationToken).ConfigureAwait(false);
-
-                        if (Log != null && Log.Level <= LogLevel.Debug) WriteLog("[{0}]<={1}", action, rs is IPacket or Byte[]? "" : rs?.ToJson());
-
+                        var rs = await InvokeGetAsync<TResult>(http, action, args, context, cancellationToken).ConfigureAwait(false);
                         return rs!;
                     }
                 }
@@ -411,6 +432,70 @@ public abstract class ClientBase : DisposeBase, IApiClient, ICommandClient, IEve
         }
     }
 
+    /// <summary>执行一次 GET 调用并按需记录原始报文日志</summary>
+    /// <typeparam name="TResult">返回结果类型</typeparam>
+    /// <param name="http">Http客户端</param>
+    /// <param name="action">动作</param>
+    /// <param name="args">参数</param>
+    /// <param name="context">调用上下文</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>调用结果</returns>
+    private async Task<TResult?> InvokeGetAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(ApiHttpClient http, String action, Object? args, ApiContext? context, CancellationToken cancellationToken)
+    {
+        var debug = Log != null && Log.Level <= LogLevel.Debug;
+        var requestLog = AttachRequestLog(http, action, context);
+
+        try
+        {
+            return await http.InvokeAsync<TResult>(HttpMethod.Get, action, args, context, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (requestLog != null) http.OnRequest -= requestLog;
+            if (debug && context?.StatusCode != null)
+                WriteLog("[{0}]<={1}", action, FormatRawResponse(context));
+        }
+    }
+
+    /// <summary>为本次调用挂接原始请求日志。日志关闭或没有上下文时返回 null</summary>
+    /// <param name="http">Http客户端</param>
+    /// <param name="action">动作</param>
+    /// <param name="context">调用上下文</param>
+    /// <returns>已挂接的事件处理器</returns>
+    private EventHandler<HttpRequestEventArgs>? AttachRequestLog(ApiHttpClient http, String action, ApiContext? context)
+    {
+        if (context == null || Log == null || Log.Level > LogLevel.Debug) return null;
+
+        void Handler(Object? sender, HttpRequestEventArgs e)
+        {
+            if (ReferenceEquals(e.Context, context))
+                WriteLog("[{0}]=>{1}", action, FormatRawRequest(context));
+        }
+
+        http.OnRequest += Handler;
+        return Handler;
+    }
+
+    /// <summary>格式化原始请求日志。不会为了日志再次序列化对象</summary>
+    /// <param name="context">调用上下文</param>
+    /// <returns></returns>
+    private static String FormatRawRequest(ApiContext context)
+    {
+        if (context.RequestText != null) return context.RequestText;
+        if (context.RequestBytes != null) return $"[bytes {context.RequestBytes.Length}]";
+        return $"{context.Method} {context.RequestUri}".Trim();
+    }
+
+    /// <summary>格式化原始响应日志。不会为了日志再次序列化对象</summary>
+    /// <param name="context">调用上下文</param>
+    /// <returns></returns>
+    private static String FormatRawResponse(ApiContext context)
+    {
+        if (context.ResponseText != null) return context.ResponseText;
+        if (context.ResponseBytes != null) return $"[bytes {context.ResponseBytes.Length}]";
+        return $"[HTTP {context.StatusCode}]";
+    }
+
     /// <summary>[核心接口]远程调用服务端接口，支持重新登录</summary>
     /// <remarks>
     /// 所有对服务端接口的调用，都应该走这个方法，以便统一处理登录、心跳、令牌过期等问题。
@@ -420,7 +505,32 @@ public abstract class ClientBase : DisposeBase, IApiClient, ICommandClient, IEve
     /// <param name="args">请求参数</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>调用结果</returns>
-    public virtual async Task<TResult?> InvokeAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(String action, Object? args = null, CancellationToken cancellationToken = default)
+    public virtual Task<TResult?> InvokeAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(String action, Object? args = null, CancellationToken cancellationToken = default)
+        => InvokeCoreAsync<TResult>(action, args, null, cancellationToken, false);
+
+    /// <summary>[核心接口]远程调用服务端接口，支持重新登录</summary>
+    /// <remarks>
+    /// 所有对服务端接口的调用，都应该走这个方法，以便统一处理登录、心跳、令牌过期等问题。
+    /// </remarks>
+    /// <typeparam name="TResult">返回结果类型</typeparam>
+    /// <param name="action">动作接口路径</param>
+    /// <param name="args">请求参数</param>
+    /// <param name="context">本次调用上下文</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>调用结果</returns>
+    /// <remarks>已有子类若重写旧的 InvokeAsync/OnInvokeAsync，需要同步支持带上下文的路径，才能让上下文经过自定义调用。</remarks>
+    public virtual Task<TResult?> InvokeAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(String action, Object? args, ApiContext? context, CancellationToken cancellationToken)
+        => InvokeCoreAsync<TResult>(action, args, context, cancellationToken, true);
+
+    /// <summary>远程调用核心流程</summary>
+    /// <typeparam name="TResult">返回结果类型</typeparam>
+    /// <param name="action">动作接口路径</param>
+    /// <param name="args">请求参数</param>
+    /// <param name="context">本次调用上下文</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="useContext">是否走带上下文的调用路径</param>
+    /// <returns>调用结果</returns>
+    private async Task<TResult?> InvokeCoreAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(String action, Object? args, ApiContext? context, CancellationToken cancellationToken, Boolean useContext)
     {
         // 首次调用前确保动作集合已初始化，避免 Actions 为 null 时 NRE
         var actions = Actions;
@@ -441,7 +551,10 @@ public abstract class ClientBase : DisposeBase, IApiClient, ICommandClient, IEve
 
         try
         {
-            return await OnInvokeAsync<TResult>(action, args, cancellationToken).ConfigureAwait(false);
+            var task = useContext
+                ? OnInvokeAsync<TResult>(action, args, context, cancellationToken)
+                : OnInvokeAsync<TResult>(action, args, cancellationToken);
+            return await task.ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -459,7 +572,10 @@ public abstract class ClientBase : DisposeBase, IApiClient, ICommandClient, IEve
                         await Login(action, cancellationToken).ConfigureAwait(false);
 
                         // 再次执行当前请求
-                        return await OnInvokeAsync<TResult>(action, args, cancellationToken).ConfigureAwait(false);
+                        var task = useContext
+                            ? OnInvokeAsync<TResult>(action, args, context, cancellationToken)
+                            : OnInvokeAsync<TResult>(action, args, cancellationToken);
+                        return await task.ConfigureAwait(false);
                     }
                 }
 
