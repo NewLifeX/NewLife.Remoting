@@ -20,9 +20,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="NewLife.Redis" Version="7.0.2026.1201" />
+    <PackageReference Include="NewLife.Redis" Version="7.0.2027.101" />
     <PackageReference Include="NewLife.Stardust" Version="3.11.2026.1201" />
-    <PackageReference Include="NewLife.XCode" Version="12.4.2026.1201" />
+    <PackageReference Include="NewLife.XCode" Version="12.5.2027.101" />
   </ItemGroup>
 
   <ItemGroup>
