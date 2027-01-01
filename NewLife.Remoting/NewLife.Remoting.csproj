@@ -6,7 +6,7 @@
     <AssemblyTitle>NewLife Remoting Library</AssemblyTitle>
     <Description>Unified RPC, HTTP, WebSocket and SRMP communication for client-server and IoT applications.</Description>
     <Company>新生命开发团队</Company>
-    <Copyright>©2002-2026 新生命开发团队</Copyright>
+    <Copyright>©2002-2027 新生命开发团队</Copyright>
     <VersionPrefix>4.1</VersionPrefix>
     <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
     <Version>$(VersionPrefix).$(VersionSuffix)</Version>

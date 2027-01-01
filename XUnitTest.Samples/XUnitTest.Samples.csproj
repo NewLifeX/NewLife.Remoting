@@ -5,7 +5,7 @@
     <AssemblyTitle>Samples 集成测试集</AssemblyTitle>
     <Description>端到端集成测试：ZeroServer、IoTZero。真实 Kestrel 启动，NodeClient/HttpDevice 真实连接</Description>
     <Company>新生命开发团队</Company>
-    <Copyright>©2002-2026 NewLife</Copyright>
+    <Copyright>©2002-2027 NewLife</Copyright>
     <IsPackable>false</IsPackable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
